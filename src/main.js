@@ -18,12 +18,11 @@ app.className = 'app';
 app.innerHTML = `
 <header class="topbar">
   <button class="tool-btn tool-btn--icon topbar__menu" aria-label="Open the course menu">${icon('menu')}</button>
-  <a class="brand" href="#/${lessons[0].slug}"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="bm-tile"/><path class="bm-line" d="M16 10 9 21M16 10l7 11M9 21h14"/><path class="bm-top" d="m16 5.500 5 2.600-5 2.600-5-2.600z"/><path class="bm-cell" d="m9 18.500 5 2.600-5 2.600-5-2.600zM23 18.500l5 2.600-5 2.600-5-2.600z"/></svg><span class="brand__name">Graph <mark>Lab</mark></span></a>
+  <a class="brand" href="#/${lessons[0].slug}"><svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" class="bm-tile"/><path class="bm-line" d="M16 10 8.500 21.500M16 10l7.500 11.500M8.500 21.500h15"/><path class="bm-cell" d="M4 20.500v2a4.500 2.700 0 0 0 9 0v-2a4.500 2.700 0 0 0-9 0zM19 20.500v2a4.500 2.700 0 0 0 9 0v-2a4.500 2.700 0 0 0-9 0z"/><path class="bm-top" d="M10.500 8.700v2.600a5.500 3.300 0 0 0 11 0V8.700a5.500 3.300 0 0 0-11 0z"/></svg><span class="brand__name">Graph <mark>Lab</mark></span></a>
   <nav class="nav" aria-label="Sections">${NAV.map(([id, t, i]) => `<a class="nav__item" data-nav="${id}" href="#/${id === 'learn' ? lessons[0].slug : id}">${icon(i)}<span>${t}</span></a>`).join('')}</nav>
   <div class="topbar__tools">
     <button class="search" aria-label="Search lessons">${icon('search')}<span class="search__hint">Search topics, patterns...</span><kbd>Ctrl K</kbd></button>
     <button class="tool-btn tool-btn--icon" data-theme-btn aria-label="Switch between light and dark"></button>
-    <a class="author" href="https://byte-sized-algorithms.vercel.app/" target="_blank" rel="noreferrer"><span class="author__text"><small>design after</small><b><mark>Algo Lab</mark></b></span></a>
   </div>
 </header>
 <div class="workspace">
@@ -51,23 +50,18 @@ tree.addEventListener('click', (e) => {
   b.parentElement.classList.toggle('is-open', open.has(id)); b.setAttribute('aria-expanded', open.has(id));
 });
 
-// the little staircase in the lesson header: one tread per lesson in the chapter
-function stairs(n, at) {
-  const w = Math.min(16, 74 / (n + 1)), U = [0.9, 0.42], V = [0.9, -0.42], d = 17, up = Math.min(5, 15 / n);
-  let s = '';
-  for (let i = n - 1; i >= 0; i--) {
-    const x = 2 + i * w * 0.72, y = 42 - i * w * 0.335, h = 5 + i * up, L = [x, y - h], F = [x + U[0] * d, y - h + U[1] * d], R = [F[0] + V[0] * w, F[1] + V[1] * w], K = [L[0] + V[0] * w, L[1] + V[1] * w];
-    const p = (a) => a.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join('L'), dn = (q) => [q[0], q[1] + h];
-    s += `<g class="${i < at ? 'is-done' : i === at ? 'is-current' : ''}"><path class="stairs__riser" d="M${p([L, F, dn(F), dn(L)])}Z"/><path class="f-blush" d="M${p([F, R, dn(R), dn(F)])}Z"/><path fill="url(#st-h)" d="M${p([F, R, dn(R), dn(F)])}Z"/><path class="stairs__tread" d="M${p([L, F, R, K])}Z"/><path class="s-ink" d="M${p([L, F, R, K])}ZM${p([L, dn(L), dn(F), dn(R), R])}M${p([F, dn(F)])}"/></g>`;
-  }
-  return `<svg class="stairs" width="72" height="54" viewBox="0 0 72 54" aria-hidden="true"><defs><pattern id="st-h" width="3.200" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-coral" width="1.800" height="8"/></pattern></defs>${s}</svg>`;
+// the small graph in the lesson header: one disc per lesson in the chapter
+function chain(n, at) {
+  const rx = 7, ry = 4, h = 3.5, step = Math.min(13, 78 / n), pt = (i) => [9 + i * step, i % 2 ? 12 : 31], w = 18 + (n - 1) * step, all = [...Array(n).keys()];
+  const links = all.slice(1).map((i) => `M${pt(i - 1).map((v) => v.toFixed(1)).join(' ')}L${pt(i).map((v) => v.toFixed(1)).join(' ')}`).join('');
+  return `<svg class="chain" width="${w.toFixed(0)}" height="46" viewBox="0 0 ${w.toFixed(0)} 46" aria-hidden="true"><path class="chain__link" d="${links}"/>${all.map((i) => { const [x, y] = pt(i); return `<g class="${i < at ? 'is-done' : i === at ? 'is-current' : ''}" transform="translate(${x.toFixed(1)} ${y})"><path class="chain__wall s-ink" style="fill:var(--iso-left)" d="M${-rx} 0v${h}a${rx} ${ry} 0 0 0 ${2 * rx} 0v${-h}z"/><ellipse class="chain__top" rx="${rx}" ry="${ry}"/><ellipse class="s-ink" rx="${rx}" ry="${ry}"/></g>`; }).join('')}</svg>`;
 }
 
 function mountLesson(l) {
   const c = l.chapter;
   view.className = 'view view--lesson';
   view.innerHTML = `<section class="card lesson">
-    <header class="lesson__head"><h1>${esc(l.title)}</h1><div class="trail"><div class="trail__text"><span class="trail__chapter"><span class="trail__num">${pad(chapters.indexOf(c) + 1)}</span>${esc(c.title)}</span><span class="trail__lesson eyebrow">Lesson ${c.lessons.indexOf(l) + 1} of ${c.lessons.length}</span></div>${stairs(c.lessons.length, c.lessons.indexOf(l))}</div></header>
+    <header class="lesson__head"><h1>${esc(l.title)}</h1><div class="trail"><div class="trail__text"><span class="trail__chapter"><span class="trail__num">${pad(chapters.indexOf(c) + 1)}</span>${esc(c.title)}</span><span class="trail__lesson eyebrow">Lesson ${c.lessons.indexOf(l) + 1} of ${c.lessons.length}</span></div>${chain(c.lessons.length, c.lessons.indexOf(l))}</div></header>
     <section class="panel system-view" aria-label="Diagram"><div class="system-view__stage"></div></section>
     <section class="panel steps is-fresh"><header class="steps__head"><h2 class="eyebrow">In this lesson</h2><span class="steps__keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd> to step</span><span data-count></span></header>
       <div class="steps__track"><button class="steps__arrow" data-scroll="-1" aria-label="Show earlier steps">${icon('prev')}</button><ol class="steps__rail">${l.steps.map((s, i) => `<li class="steps__item"><button data-step="${i}"><span class="steps__num">${i + 1}</span><span class="steps__label" data-label="${esc(s.title)}">${esc(s.title)}</span></button></li>`).join('')}</ol><button class="steps__arrow" data-scroll="1" aria-label="Show later steps">${icon('next')}</button></div></section>
@@ -184,7 +178,7 @@ view.addEventListener('click', (e) => {
     if (cur.lesson) drawQuiz($('.quiz-card'), l); else { $(`[data-quiz="${slug}"]`).innerHTML = quizHTML(l); bindPage(view, 'score'); }
   } else bindPage(view, 'click', e);
 });
-const themeBtn = $('[data-theme-btn]'), paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.innerHTML = icon(d ? 'sun' : 'moon'); $('meta[name=theme-color]').content = d ? '#0b0c0e' : '#f7f4ee'; };
+const themeBtn = $('[data-theme-btn]'), paintTheme = () => { const d = document.documentElement.dataset.theme === 'dark'; themeBtn.innerHTML = icon(d ? 'sun' : 'moon'); $('meta[name=theme-color]').content = d ? '#0e0f11' : '#f6f6f4'; };
 themeBtn.onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; store.set('theme', t); paintTheme(); }; paintTheme();
 $('.topbar__menu').onclick = () => app.classList.toggle('is-menu-open'); $('.scrim').onclick = () => app.classList.remove('is-menu-open');
 addEventListener('hashchange', route); route();

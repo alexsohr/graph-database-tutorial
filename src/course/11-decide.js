@@ -196,7 +196,7 @@ def percentiles(run, start_ids):
           tags: [['hub', 'the real test', { dx: 0, dy: 88, tone: 'good' }]],
           body: `Use a full copy with masked ids. Masking must keep the **degree distribution**, the spread of how many edges nodes have.\n\nIf you must sample, take whole neighbourhoods. Picking random nodes cuts most edges. Keep writes running, because production will.` },
         { title: 'Read the tail', kind: 'Measure', drop: 'hub t1 t2 t3 t4', add: 'lat', code: 'py', focus: '9-10', state: 'lat:row2 gdb:active sql:active',
-          tags: [['lat', '1 in 100 waits 2 s', { dy: -34, tone: 'coral' }]],
+          tags: [['lat', '1 in 100 waits 2 s', { dy: -34, tone: 'accent' }]],
           body: `An average hides hubs. Report **p50, p95 and p99**. If p95 is 70 ms, then 95 of 100 requests finish within 70 ms.\n\nHere the graph beats SQL everywhere and still misses the 1 s target at p99. Look at which start nodes sit in that last 1%.`,
           note: ['Test it cold too', 'Run once right after a restart. Memory is empty, and that is your state after a failover.'] },
         { title: 'Decide what would stop you', kind: 'Prefer', drop: 'lat', add: 'ok no go gn', code: 'plan', focus: '5-8', state: 'gdb:found ok:active no:active go:hot gn:hot', run: 'gdb no',

@@ -327,7 +327,7 @@ SELECT ?bucket WHERE {
         { title: 'OWL: no fact means unknown', kind: 'Open world', drop: 'res', add: 'unk', code: 'owl', focus: '10', state: 'logs:active unk:row2',
           body: `OWL makes the **open-world assumption**. A missing fact is missing, not false. Another system may know which key \`logs\` uses.\n\nThis suits data merged from many sources, where nobody holds the full picture. It is the wrong default for an audit.` },
         { title: 'A required value is not checked', kind: 'Surprise', drop: 'unk', add: 'k2 e2', code: 'owl', focus: '6-10', state: 'k2:ghost e2:new',
-          tags: [['k2', 'some key exists', { dx: 0, dy: 72, tone: 'coral' }]],
+          tags: [['k2', 'some key exists', { dx: 0, dy: 72, tone: 'accent' }]],
           body: `You add an axiom: every bucket is encrypted with some key. It looks like \`NOT NULL\`.\n\nThe reasoner does not complain about \`logs\`. It concludes that a key **exists** and that we do not know which. An unknown key is a fine answer in an open world.` },
         { title: 'Two names can be one thing', kind: 'Avoid', drop: 'inv k1 k2', add: 'red blue o1 o2 sm', move: { logs: [-190, 10] }, code: 'same', focus: '3-6', state: 'o1:hot o2:hot sm:new red:found blue:found',
           tags: [['blue', 'merged', { dy: 74, tone: 'bad' }]],

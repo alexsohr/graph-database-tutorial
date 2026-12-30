@@ -23,25 +23,21 @@ export const panel = (x, y, title, rows, o = {}) => ({ type: 'panel', x, y, titl
 
 function dims(a) {
   if (a.type === 'node') {
-    const fs = a.fs || (String(a.label).length <= 2 ? 22 : 13);
-    return { A: a.a || Math.max(40, textW(a.label, fs) + 16), B: a.b || 40, H: a.h || 34, fs };
+    const fs = a.fs || (String(a.label).length <= 2 ? 19 : 13), rx = a.r || Math.max(36, textW(a.label, fs) / 2 + 15);
+    return { rx, ry: a.r ? rx * 0.56 : Math.max(21, Math.min(28, rx * 0.5)), H: a.h || 17, fs };
   }
   if (a.type === 'slab') return { A: a.a, B: a.b, H: a.h, fs: 11.5 };
   const fs = 12;
   const w = a.w || Math.max(textW(a.title, 11.5) + 34, ...a.rows.map((r) => textW(r, fs) + 32), 96);
   return { w, h: 27 + a.rows.length * 25 + 6, fs };
 }
-const corners = ({ A, B, H }) => {
-  const dx = UX / 2, dy = UY / 2;
-  const F = [(A - B) * dx, (A + B) * dy], L = [-(A + B) * dx, (B - A) * dy], R = [(A + B) * dx, (A - B) * dy], K = [(B - A) * dx, -(A + B) * dy];
-  const up = (p) => [p[0], p[1] - H / 2], dn = (p) => [p[0], p[1] + H / 2];
-  return { Ft: up(F), Lt: up(L), Rt: up(R), Kt: up(K), Fb: dn(F), Lb: dn(L), Rb: dn(R), Kb: dn(K) };
-};
+const arc = (rx, ry, y, from, to, n = 24) => Array.from({ length: n + 1 }, (_, i) => { const t = ((from + ((to - from) * i) / n) * Math.PI) / 180; return [rx * Math.cos(t), y + ry * Math.sin(t)]; });
 function outline(a) {
   const d = dims(a);
   if (a.type === 'panel') return [[-d.w / 2, -d.h / 2], [d.w / 2, -d.h / 2], [d.w / 2, d.h / 2], [-d.w / 2, d.h / 2]];
-  const c = corners(d);
-  return [c.Lt, c.Kt, c.Rt, c.Rb, c.Fb, c.Lb];
+  if (a.type === 'node') return [...arc(d.rx, d.ry, -d.H / 2, 180, 360), ...arc(d.rx, d.ry, d.H / 2, 0, 180)];
+  const x = ((d.A + d.B) * UX) / 2, y = ((d.A + d.B) * UY) / 2, k = ((d.A - d.B) * UX) / 2, j = ((d.A - d.B) * UY) / 2, h = d.H / 2;
+  return [[-x, -j - h], [-k, -y - h], [x, j - h], [x, j + h], [k, y + h], [-x, -j + h]];
 }
 // where a ray from the centre in direction (dx, dy) leaves the outline
 function exit(pts, dx, dy) {
@@ -62,6 +58,23 @@ export function tagBox(t) {
 const DEFAULT_TAG = { dx: 0, dy: -58 };
 const normTag = ([target, text, o = {}]) => ({ id: `tag:${target}:${text}`, type: 'tag', target, text, ...DEFAULT_TAG, ...o });
 
+// how far a disc's base reaches past the two front edges of a slab it stands on:
+// null when it is not on the slab, otherwise [past the right edge, past the left edge]
+function overhang(slab, [sx, sy], disc, [x, y]) {
+  const d = dims(disc), X = (x - sx) / UX, Y = (y + d.H / 2 - (sy - slab.h / 2)) / UY, u = (X + Y) / 2, v = (X - Y) / 2;
+  if (Math.abs(u) > slab.a / 2 || Math.abs(v) > slab.b / 2) return null;
+  const reach = Math.hypot(d.rx / UX, d.ry / UY) / 2 + 5;
+  return [u + reach - slab.a / 2, reach - v - slab.b / 2];
+}
+// move discs back from a slab's front edges, so they never hide its name
+function seat(scene, on, pos) {
+  const at = (id) => pos[id] || [scene[id].x, scene[id].y], slabs = [...on].filter((id) => scene[id].type === 'slab');
+  for (const id of on) if (scene[id].type === 'node') for (const k of slabs) {
+    const o = overhang(scene[k], at(k), scene[id], at(id)); if (!o) continue;
+    const du = Math.max(0, o[0]), dv = Math.max(0, o[1]), [x, y] = at(id);
+    if (du || dv) pos[id] = [x + (dv - du) * UX, y - (du + dv) * UY];
+  }
+}
 // ---- fold steps into the full state of step n ----
 export function stateAt(lesson, n) {
   const ids = Object.keys(lesson.scene);
@@ -83,6 +96,7 @@ export function stateAt(lesson, n) {
     const a = lesson.scene[id];
     if (a.type === 'edge' && !(on.has(a.from) && on.has(a.to))) on.delete(id);
   }
+  seat(lesson.scene, on, pos);
   return { on, pos, st, tags: (step.tags || []).map(normTag), run: list(step.run) };
 }
 export function bounds(lesson) {
@@ -96,7 +110,7 @@ export function bounds(lesson) {
       if (a.type === 'edge') return;
       const [x, y] = at(id);
       outline(a).forEach((p) => grow(x + p[0], y + p[1]));
-      if (a.badge) grow(x, y - dims(a).H / 2 - 40);
+      if (a.badge) grow(x, y - dims(a).H / 2 - dims(a).ry - 12);
     });
     s.tags.forEach((t) => {
       if (!lesson.scene[t.target]) return;
@@ -117,20 +131,19 @@ function anchor(lesson, s, id) {
 }
 
 // ---- drawing ----
+// a node is a disc: the circle people draw for a graph node, given a thickness
 function drawNode(a) {
-  const d = dims(a), c = corners(d), g = el('g', { class: 'actor block' });
-  const mid = [(c.Lt[0] + c.Fb[0]) / 2, (c.Lt[1] + c.Fb[1]) / 2];
+  const d = dims(a), h = d.H / 2, g = el('g', { class: 'actor disc' });
+  const wall = (from, to) => poly([...arc(d.rx, d.ry, -h, from, to), ...arc(d.rx, d.ry, h, to, from)]), top = poly(arc(d.rx, d.ry, -h, 0, 360, 48));
   g.innerHTML = `
-    <path class="shadow" filter="url(#sc-soft)" d="${poly([c.Lb, c.Fb, c.Rb, c.Kb])}"/>
-    <path class="block__face" d="${poly([c.Lt, c.Ft, c.Fb, c.Lb])}"/>
-    <path class="block__side" d="${poly([c.Ft, c.Rt, c.Rb, c.Fb])}"/>
-    <path class="block__hatch" d="${poly([c.Ft, c.Rt, c.Rb, c.Fb])}" fill="url(#sc-hatch-dense)"/>
-    <path class="block__top" d="${poly([c.Lt, c.Ft, c.Rt, c.Kt])}"/>
-    <path class="s-ink s-node" d="${poly([c.Lt, c.Ft, c.Rt, c.Kt])}${poly([c.Lt, c.Lb, c.Fb, c.Rb, c.Rt], false)}${poly([c.Ft, c.Fb], false)}"/>
-    <text class="t-face t-node" style="font-size:${d.fs}px" transform="matrix(${UX} ${UY} 0 1 ${f(mid[0])} ${f(mid[1])})">${esc(a.label)}</text>`;
+    <path class="shadow" filter="url(#sc-soft)" d="${poly(arc(d.rx, d.ry, h, 0, 360, 48))}"/>
+    <path class="disc__wall" d="${wall(180, 0)}"/><path class="disc__shade" d="${wall(78, 0)}"/>
+    <path class="disc__hatch" d="${wall(78, 0)}" fill="url(#sc-hatch-dense)"/>
+    <path class="disc__top" d="${top}"/><path class="s-ink s-node" d="${wall(180, 0)}${top}"/>
+    <text class="t-face t-node" y="${f(-h)}" style="font-size:${d.fs}px">${esc(a.label)}</text>`;
   if (a.badge) {
     const w = Math.max(24, textW(a.badge, 10.5) + 14);
-    g.append(el('g', { class: 'badge', transform: `translate(0 ${f(-d.H / 2 - 13)})` }, `<rect x="${f(-w / 2)}" y="-10" width="${f(w)}" height="20" rx="5"/><text class="t-badge">${esc(a.badge)}</text>`));
+    g.append(el('g', { class: 'badge', transform: `translate(0 ${f(-h - d.ry - 2)})` }, `<rect x="${f(-w / 2)}" y="-9" width="${f(w)}" height="18" rx="9"/><text class="t-badge">${esc(a.badge)}</text>`));
   }
   return g;
 }
@@ -179,22 +192,22 @@ function leadStart(t, a) {
   if (!a || a.type === 'edge' || a.type === 'slab') return [0, 0];
   const d = dims(a), b = tagBox(t);
   if (a.type === 'panel') return t.dy - b.h / 2 > d.h ? [0, d.h] : [0, 0];
-  const front = [((d.A - d.B) * UX) / 2, ((d.A + d.B) * UY) / 2 + d.H];
-  if (t.dy - b.h / 2 > front[1] - 12) return front;
-  return a.badge && t.dy + b.h / 2 < -26 ? [0, -23] : [0, 0];
+  if (a.badge && t.dy < 0 && Math.abs(t.dx) < d.rx) return [0, -d.ry - 11];
+  const len = Math.hypot(t.dx, t.dy - d.H / 2) || 1, u = t.dx / len, v = (t.dy - d.H / 2) / len, k = exit(outline(a), u, v);
+  return [u * k, d.H / 2 + v * k];
 }
 function drawTag(t, target) {
   const [sx, sy] = leadStart(t, target).map(f);
   const b = tagBox(t), mark = t.tone === 'bad' ? '✕ ' : t.tone === 'good' ? '✓ ' : '';
-  const cls = t.tone === 'coral' || t.tone === 'bad' ? ' tag--coral' : t.tone === 'quiet' ? ' tag--quiet' : '';
+  const cls = t.tone === 'bad' ? ' tag--bad' : t.tone === 'accent' ? ' tag--accent' : t.tone === 'quiet' ? ' tag--quiet' : '';
   return el('g', { class: 'actor tag' + cls }, `<path class="s-lead" d="M${sx} ${sy}L${t.dx} ${t.dy}"/><circle class="tag__dot" cx="${sx}" cy="${sy}" r="3.6"/>
     <g transform="translate(${t.dx} ${t.dy})"><rect class="tag__box" x="${f(-b.w / 2)}" y="${f(-b.h / 2)}" width="${f(b.w)}" height="${f(b.h)}" rx="7"/>
     ${b.lines.map((l, i) => `<text class="t-tag" y="${f((i - (b.lines.length - 1) / 2) * 15.5 + 0.5)}">${i ? '' : mark}${esc(l)}</text>`).join('')}</g>`);
 }
 
 const DEFS = `<filter id="sc-soft" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
-  <pattern id="sc-hatch-dense" width="4.3" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-coral" width="2.95" height="8"/></pattern>
-  <pattern id="sc-hatch-wide" width="6.4" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-coral" width="3" height="8"/></pattern>`;
+  <pattern id="sc-hatch-dense" width="4.3" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-accent" width="2.95" height="8"/></pattern>
+  <pattern id="sc-hatch-wide" width="6.4" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-accent" width="3" height="8"/></pattern>`;
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 const drop = (t) => { const c = 1.25; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
 
@@ -288,9 +301,9 @@ export class Stage {
     if (label) { const t = a.def.at || 0.5, m = [(1 - t) ** 2 * s[0] + 2 * t * (1 - t) * c[0] + t * t * e[0], (1 - t) ** 2 * s[1] + 2 * t * (1 - t) * c[1] + t * t * e[1]]; label.setAttribute('transform', `translate(${f(m[0])} ${f(m[1])})`); label.style.opacity = u > 0.7 ? 1 : 0; }
   }
   runner(path) {
-    const g = el('g', { class: 'runner' }, '<circle r="6"/>'); this.layers.run.append(g);
+    const g = el('g', { class: 'runner' }, '<circle r="5"/>'); this.layers.run.append(g);
     const hop = 520, rest = 1500; const t0 = performance.now(); const total = hop * (path.length - 1); let last = 0;
-    const lift = (id) => { const p = this.xy(id), d = this.lesson.scene[id]; return p && [p[0], p[1] - (d.type === 'panel' ? 0 : dims(d).H / 2)]; };
+    const lift = (id) => { const p = this.xy(id), d = this.lesson.scene[id]; return p && [p[0], p[1] - (d.type === 'panel' ? 0 : dims(d).H / 2 - (dims(d).ry || 8) + 6)]; };
     const go = (now) => {
       if (!g.isConnected) return;
       const t = (now - t0) % (total + rest), i = Math.min(path.length - 2, Math.floor(t / hop)), u = Math.min(1, (t - i * hop) / hop);
@@ -305,7 +318,7 @@ export class Stage {
     requestAnimationFrame(go);
   }
   grab(e) {
-    const g = e.target.closest('.block'); if (!g) return;
+    const g = e.target.closest('.disc'); if (!g) return;
     const id = g.dataset.actor, k = this.svg.getScreenCTM().a, o = this.drag[id] || [0, 0], x = e.clientX, y = e.clientY;
     e.preventDefault(); g.classList.add('is-held');
     const mv = (m) => { this.drag[id] = [o[0] + (m.clientX - x) / k, o[1] + (m.clientY - y) / k]; this.place(); };
@@ -314,4 +327,4 @@ export class Stage {
   }
   stop() { cancelAnimationFrame(this.raf); this.timers.forEach(clearTimeout); this.timers = []; }
 }
-export const geometry = { dims, outline, anchor, textW };
+export const geometry = { dims, outline, anchor, textW, overhang };

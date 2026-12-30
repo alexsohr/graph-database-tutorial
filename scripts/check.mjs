@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { stateAt, tagBox, geometry } from '../src/scene.js';
 import { lineSet } from '../src/text.js';
-const { dims, outline, anchor, textW } = geometry;
+const { dims, outline, anchor, textW, overhang } = geometry;
 const only = process.argv.slice(2);
 const files = only.length ? only : readdirSync('src/course').filter((f) => /^\d\d-/.test(f)).map((f) => `src/course/${f}`);
 let errors = 0, lessons = 0, steps = 0; const slugs = new Set();
@@ -45,6 +45,9 @@ for (const file of files) {
       (s.run || '').trim().split(/\s+/).filter(Boolean).forEach((id) => ids[id] && (!st.on.has(id) || ids[id].type === 'edge') && sbad(`run needs on-stage nodes, got "${id}"`));
       const boxes = [...st.on].filter((id) => ids[id].type === 'node' || ids[id].type === 'panel').map((id) => ({ id, ...box(outline(ids[id]), ...pos(id)) }));
       if (!boxes.length && ![...st.on].length) sbad('stage is empty');
+      const discs = [...st.on].filter((id) => ids[id].type === 'node');
+      discs.forEach((a, i) => discs.slice(i + 1).forEach((b) => { const p = pos(a), q = pos(b), m = dims(ids[a]), o = dims(ids[b]); if (Math.hypot((p[0] - q[0]) / (m.rx + o.rx), (p[1] - q[1]) / (m.ry + o.ry + 12)) < 0.98) sbad(`discs "${a}" and "${b}" touch`); }));
+      for (const k of st.on) if (ids[k].type === 'slab') for (const d of st.on) if (ids[d].type === 'node') { const o = overhang(ids[k], pos(k), ids[d], pos(d)); if (o && Math.max(o[0], o[1]) > 1) sbad(`"${d}" hangs over the front of "${k}"`); }
       for (const b of boxes) { const d = ids[b.id]; if (d.badge) b.y0 -= 23; }
       for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) if (over(boxes[i], boxes[j], 14)) sbad(`"${boxes[i].id}" overlaps "${boxes[j].id}"`);
       const tb = st.tags.map((t) => { if (!ids[t.target]) { sbad(`tag on unknown actor "${t.target}"`); return null; } if (!st.on.has(t.target)) { sbad(`tag target "${t.target}" is not on stage`); return null; } const [x, y] = anchor(l, st, t.target), b = tagBox(t); return { t, x0: x + t.dx - b.w / 2, x1: x + t.dx + b.w / 2, y0: y + t.dy - b.h / 2, y1: y + t.dy + b.h / 2 }; }).filter(Boolean);

@@ -1,6 +1,6 @@
 # Graph Database Tutorial
 
-**Graph Lab** is a free, interactive course on graph databases. It covers property graphs, ontologies, query languages and GraphRAG in 78 short lessons, with isometric diagrams that move as you step through.
+**Graph Lab** is a free, interactive course on graph databases. It covers property graphs, ontologies, query languages and GraphRAG in 78 short lessons, with 3D diagrams that move as you step through.
 
 It is written for software engineers, cloud architects and GenAI engineers who need to choose, model, query and run a graph in production.
 
@@ -91,4 +91,4 @@ To change a lesson, edit its chapter file in `src/course/`, then run `npm run ch
 
 ## Credits
 
-The visual design and lesson format follow [Algo Lab](https://byte-sized-algorithms.vercel.app/). Fonts are Inter and JetBrains Mono.
+The layout and step-by-step lesson format are inspired by [Algo Lab](https://byte-sized-algorithms.vercel.app/) by Dilum Sanjaya. Fonts are Inter and JetBrains Mono.

@@ -265,7 +265,7 @@ ALTER CURRENT GRAPH TYPE SET {
         { title: 'Describe the whole model', kind: 'Graph type', drop: 'rules', add: 'gt', code: 'type', state: 'gt:row0:row1:row2 o2:hot s:active t:active',
           body: `Single constraints cannot say which nodes a relationship may join. A **graph type** can: labels, property types, keys and the ends of \`OWNED_BY\` in one statement.\n\nIt became generally available in Neo4j 2026.06, for Cypher 25 on Enterprise Edition.` },
         { title: 'SET replaces everything', kind: 'Watch out', code: 'type', focus: '1', state: 'gt:active',
-          tags: [['gt', 'old constraints are gone', { dx: -190, dy: 70, tone: 'coral' }]],
+          tags: [['gt', 'old constraints are gone', { dx: -190, dy: 70, tone: 'accent' }]],
           body: `\`ALTER CURRENT GRAPH TYPE SET\` overwrites the previous graph type **and** existing constraints. Keep the full definition in version control and review it like a migration.\n\nExisting data that breaks a rule blocks the rule, so clean up first.`,
           note: ['Merging duplicates', 'APOC\'s `apoc.refactor.mergeNodes` moves all relationships to one node. Say how to treat each property: with a per-property map, any you do not list are overwritten by the last node in the list.'] },
         { title: 'Strict core, open edge', kind: 'Rule of thumb', add: 'x', code: 'type', state: 's:active t:active x:ghost o2:hot',
