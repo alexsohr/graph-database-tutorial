@@ -67,22 +67,34 @@ MATCH (r:Role) RETURN r.id` },
         typo: node(210, 100, 'key-admin', { badge: 'Rloe' }),
         app2: node(-10, 200, 'Engineer 4', { badge: 'Employee' }),
       },
+      around: `
+        dana: DevOps team, Laptop 31, log-reader, deployer
+        role: Backup bucket, Snapshot store, <Engineer 9, <Backup job
+        DevOps team: <Engineer 12
+        log-reader: Audit logs, <Engineer 12
+        deployer: Build server, App cluster
+        Backup bucket: Backup key
+        typo: Backup key, Database key, Vault key, <Engineer 2
+        Database key: <Customer DB
+        app2: Contract 88, Payroll, Manager 6, Berlin office
+        Manager 6: <Employee 51, <Employee 52
+        Berlin office: <Employee 52`,
       steps: [
         { title: 'Labels are sets', kind: 'Node', add: 'dana role pd', code: 'labels', focus: '1-2', state: 'dana:active',
           body: `An investigator asks who assumed the role that opens the backups, and when. You build an access graph, with made-up names and times here. In a **labeled property graph** a node can carry several labels at once. Engineer 4 is a \`Person\` and an \`Engineer\`.\n\nTo the database, labels are tags with no meaning. It does not know that every engineer is a person unless you write both.` },
-        { title: 'An edge is a full record', kind: 'Edge', drop: 'pd', add: 'a pa', code: 'labels', focus: '4', state: 'a:hot pa:row0:row1:row2:row3',
+        { title: 'An edge is a full record', kind: 'Edge', alone: true, drop: 'pd', add: 'a pa', code: 'labels', focus: '4', state: 'a:hot pa:row0:row1:row2:row3',
           body: `A relationship has an identity of its own, exactly one type, a start, an end and its own properties.\n\nSo the context of a connection has an obvious home. Time and source address describe this act of assuming the role. They describe neither the engineer nor the role. For the investigator, they are the evidence.` },
-        { title: 'One edge for many events', kind: 'Avoid', code: 'one', focus: '2-3', state: 'a:hot pa:row2:row3 dana:active role:active',
+        { title: 'One edge for many events', kind: 'Avoid', alone: true, code: 'one', focus: '2-3', state: 'a:hot pa:row2:row3 dana:active role:active',
           tags: [['pa', '09:14 is lost at 23:51', { tone: 'bad', dx: 30, dy: 156 }]],
           body: `This \`MERGE\`, which means "find or create", matches any \`ASSUMED\` edge between the two nodes. The second session finds the first edge and overwrites it.\n\nThe engineer logs in at 09:14. Someone with the stolen password logs in at 23:51 from an unknown address. Only one edge remains, so the investigator cannot compare the two. Nothing fails, so nobody notices.` },
-        { title: 'Parallel edges', kind: 'Prefer', drop: 'a pa', add: 'a1 a2 p1 p2', code: 'many', focus: '2', state: 'a1:new a2:new p2:row0:row1',
+        { title: 'Parallel edges', kind: 'Prefer', alone: true, drop: 'a pa', add: 'a1 a2 p1 p2', code: 'many', focus: '2', state: 'a1:new a2:new p2:row0:row1',
           body: `Two edges of the same type may join the same two nodes. Put the session id in the \`MERGE\` pattern so each session gets one edge and a retry does not add another. Now the odd address at 23:51 stands out.\n\nThe limit: nothing can point **at** an edge. When an alert or an approval must refer to the session, make it a node.` },
-        { title: 'Schema is optional', kind: 'Production failure', drop: 'a1 a2 p1 p2', add: 'a typo', code: 'typo', focus: '1-2,5', state: 'typo:found dana:out a:out role:active',
+        { title: 'Schema is optional', kind: 'Production failure', near: 'typo', drop: 'a1 a2 p1 p2', add: 'a typo', code: 'typo', focus: '1-2,5', state: 'typo:found dana:out a:out role:active',
           tags: [['typo', 'invisible to :Role queries', { tone: 'bad', dx: 0, dy: 82 }]],
-          body: `By default, Neo4j creates any label you name. A loader with a typo produces \`Rloe\` nodes. The access review misses a role that opens the encryption keys, and no error appears.\n\nThat freedom helps on day one and hurts with the third team. Declare constraints, or a graph type where your version has it, and check for unexpected labels in CI.` },
-        { title: 'Meaning stays local', kind: 'Trade-off', drop: 'typo', add: 'app2', code: 'labels', focus: '1', state: 'dana:active app2:active role:out a:out',
+          body: `By default, Neo4j creates any label you name. A loader with a typo produces \`Rloe\` nodes. The access review misses a role that opens three encryption keys, and no error appears.\n\nThat freedom helps on day one and hurts with the third team. Declare constraints, or a graph type where your version has it, and check for unexpected labels in CI.` },
+        { title: 'Meaning stays local', kind: 'Trade-off', near: 'app2', drop: 'typo', add: 'app2', code: 'labels', focus: '1', state: 'dana:active app2:active role:out a:out',
           tags: [['app2', 'same person, other app', { tone: 'accent', dx: 0, dy: 62 }]],
-          body: `The HR team loads the same person as \`Employee\`. The model has no global names, so nothing says the two are one, and the investigator sees half the picture. You need a shared key and an agreed label list.\n\nInside one application this is a fair price for a compact model that reads like your domain.`,
+          body: `The HR team loads the same person as \`Employee\`. The model has no global names, so nothing says the two are one. The HR facts form an island, and the investigator sees half the picture. You need a shared key and an agreed label list.\n\nInside one application this is a fair price for a compact model that reads like your domain.`,
           facts: { title: 'What the model gives you', rows: [['Labels per node', 'a set', 'zero or more'], ['Types per edge', 'fixed at creation', 'exactly one'], ['Edge properties', 'built in', 'yes'], ['Parallel edges', 'same type and ends', 'yes'], ['Edge to an edge', 'needs a node', 'no', true], ['Global names', 'by convention', 'no']] } },
       ],
       quiz: { q: 'Each role assumption now needs a reviewer, and alerts must link to it. You store it as an ASSUMED edge. What changes?', options: ['Add a reviewer name and a list of alert ids to the edge', 'Add a REVIEWED edge from the reviewer to the role', 'Turn the assumption into a Session node with its own edges', 'Add a second label to the engineer for each reviewed session'], answer: 2, why: 'Reviewers and alerts must connect to the event itself, and an edge cannot be the end of another edge. A name on the edge hides a connection inside text.' },
@@ -144,20 +156,31 @@ src:stats fb:loadedOn "2010-06-28" .` },
         g1: panel(-250, -145, 'graph src:news', ['lampard playsFor england'], { w: 220 }),
         g2: panel(-230, 140, 'graph src:stats', ['lampard playedIn eng-ger'], { w: 200 }),
       },
+      around: `
+        co: Chelsea
+        db: <Terry, <Cole, <Milner, <Rooney, Group C
+        Terry: Chelsea
+        Cole: Chelsea
+        Milner: Aston Villa
+        Group C: <USA, <Algeria, <Slovenia
+        pii: Germany, Last 16, Bloemfontein, 27 June 2010
+        Germany: <Klose, <Müller, <Özil
+        Klose: Bayern Munich
+        Müller: Bayern Munich`,
       steps: [
-        { title: 'One fact, three parts', kind: 'Triple', add: 'co db dep', code: 'ttl', focus: '5', state: 'dep:new',
+        { title: 'One fact, three parts', kind: 'Triple', alone: true, add: 'co db dep', code: 'ttl', focus: '5', state: 'dep:new',
           body: `The newsroom knows who plays for England. A supplier knows who played in which match. Every player page needs both, and nobody has time to design a joint schema before the tournament.\n\n**RDF** breaks everything into **triples**: subject, predicate, object. Lampard, plays for, England. A set of triples is a graph.\n\nThe names and addresses in this lesson are simplified.` },
-        { title: 'Names are global', kind: 'IRI', add: 'iri', code: 'ttl', focus: '1-3', state: 'co:found db:active',
+        { title: 'Names are global', kind: 'IRI', alone: true, add: 'iri', code: 'ttl', focus: '1-3', state: 'co:found db:active',
           body: `Things and predicates are named with **IRIs**, which look like web addresses. An IRI is an identifier. It does not have to open a page, though it helps if it does.\n\n**Turtle**, a text format for RDF, shortens them with prefixes. The full name is what the database compares.` },
-        { title: 'Values are triples too', kind: 'Literal', drop: 'iri', add: 't1 lb te le', code: 'ttl', focus: '6-7', state: 't1:active lb:active te:new le:new db:out dep:out',
+        { title: 'Values are triples too', kind: 'Literal', alone: true, drop: 'iri', add: 't1 lb te le', code: 'ttl', focus: '6-7', state: 't1:active lb:active te:new le:new db:out dep:out',
           body: `RDF has no property box on a node. A shirt number or a name is one more triple whose object is a **literal**: a plain value with a datatype, or text with a language tag.\n\nThis is uniform and easy to merge. It also means one player record with ten fields becomes about ten triples.` },
         { title: 'Each team invents a name', kind: 'Avoid', drop: 't1 lb', add: 'co2 pii exp2', code: 'bad', focus: '4-5,8-9', state: 'co:active co2:found exp2:hot dep:hot',
           tags: [['co2', 'same player, second node', { tone: 'bad', dx: -10, dy: 82 }]],
-          body: `Loading two files into one store always works. Whether they **connect** depends on the names.\n\nThe supplier called Lampard \`p/4711\`. The merged graph has two islands, and "which matches did England's players appear in?" returns nothing. The England page is published with an empty results box, and no error is logged.` },
+          body: `Loading two files into one store always works. Whether they **connect** depends on the names.\n\nThe supplier called Lampard \`p/4711\`. The merged graph has two islands, England's players in one, matches in the other, and "which matches did England's players appear in?" returns nothing. The England page is published with an empty results box, and no error is logged.` },
         { title: 'Agree on the names', kind: 'Prefer', drop: 'co2', add: 'exp', code: 'good', focus: '7,10', state: 'co:found dep:new exp:new', run: 'db co pii',
           body: `When both sources use the same IRI, merging is a plain union of triples. The England page fills itself. The BBC mapped supplier ids to its own names as the feeds came in.\n\nThe work moves to governance: someone owns the namespace, ids come from a stable key, and names never contain things that change, such as a player's club or a version.`,
           note: ['Rule of thumb', 'Agree on identifiers before you agree on an ontology. It costs less and pays back sooner.'] },
-        { title: 'Remember who said it', kind: 'Named graph', add: 'g1 g2', code: 'trig', focus: '7-8,10', state: 'g1:row0 g2:row0 dep:hot exp:hot',
+        { title: 'Remember who said it', kind: 'Named graph', alone: true, add: 'g1 g2', code: 'trig', focus: '7-8,10', state: 'g1:row0 g2:row0 dep:hot exp:hot',
           body: `The supplier sends a corrected file after the match. Which triples do you replace? After a merge, a triple does not say where it came from. A **named graph** groups triples under an IRI of its own.\n\nUse one per source or per load. You can then describe the load, query one source, or replace yesterday's statistics without touching the newsroom's facts.`,
           facts: { title: 'RDF building blocks', rows: [['IRI', 'global name', 'ply:lampard'], ['Literal', 'object only', '8, "England"@en'], ['Blank node', 'thing with no name', '_:b0'], ['Triple', 'one fact', 's p o'], ['Named graph', 'group of triples', 'src:stats', true]] } },
       ],

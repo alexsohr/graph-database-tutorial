@@ -38,10 +38,27 @@ RETURN a.name, r.name
         ao: edge('ana', 'ops', 'HAS_ROLE'), ad: edge('ana', 'dev', 'HAS_ROLE', { at: 0.45 }), bd: edge('ben', 'dev', 'HAS_ROLE'),
         oo: edge('ops', 'orders', 'CAN_READ'), ol: edge('ops', 'logs', 'CAN_READ', { at: 0.45 }), dl: edge('dev', 'logs', 'CAN_READ'),
       },
+      around: `
+        ana: Secret 07, Old tenant, Dev team
+        ben: hr_read, HR team
+        cy: wiki_edit, Docs team
+        ops: <Admin group, <Role policy
+        dev: <Helpdesk
+        orders: <User 118, Room 4
+        logs: <User 204, <User 90, <Retention rule
+        hr_read: staff records
+        wiki_edit: wiki pages
+        Dev team: <User 12, <User 40
+        HR team: <User 331
+        Docs team: <User 77
+        Admin group: <User 12
+        Helpdesk: <User 204, <User 52
+        wiki pages: Storage B
+        staff records: Storage B`,
       steps: [
         { title: 'Round brackets are nodes', kind: 'Syntax', code: 'match', focus: '1', add: 'ana ben cy ops dev orders logs', state: 'ana:found',
           tags: [['ana', "(a:App {name: 'test app'})", { dx: 95, dy: -66, tone: 'accent' }]],
-          body: `An old test app has been taken over. The responder must know what it can read, before the attacker reads it. Cypher answers by drawing the shape you want and letting the database find it.\n\nA node goes in round brackets. \`a\` is a variable, \`App\` is a **label** (the kind of node), and the braces filter on a property.\n\nThe apps and roles here are a made-up example.` },
+          body: `An old test app has been taken over. The responder must know what it can read, before the attacker reads it. Cypher answers by drawing the shape you want and letting the database find it.\n\nA node goes in round brackets. \`a\` is a variable, \`App\` is a **label** (the kind of node), and the braces filter on a property.\n\nThe apps and roles here are a made-up example. The small discs are the rest of the directory: teams, users, secrets, other roles.` },
         { title: 'Arrows are relationships', kind: 'Syntax', code: 'match', focus: '2-3', add: 'ao ad bd oo ol dl', state: 'ana:found ops:active dev:active orders:active logs:active ao:hot ad:hot oo:hot ol:hot dl:hot', run: 'ana ops orders',
           body: `A relationship goes in square brackets inside an arrow. \`HAS_ROLE\` is its **type**. Chain two arrows, app to role to data, and you have a two-hop **path pattern**.\n\nYou describe the shape. The planner picks which end to start from, so the reading order in the query is not the execution order.` },
         { title: 'One row per match', kind: 'Semantics', code: 'match', focus: '4', state: 'ana:found ops:active dev:active logs:found ao:hot ad:hot ol:hot dl:hot', run: 'ana dev logs', tags: [['logs', 'matched twice', { dx: 0, dy: 100, tone: 'accent' }]],
@@ -49,9 +66,9 @@ RETURN a.name, r.name
         { title: 'Reversed arrow, silent zero', kind: 'Avoid', code: 'flipped', focus: '2,4', drop: 'oo ol dl', state: 'ana:found ao:out ad:out bd:out ops:out dev:out', tags: [['ana', 'no incoming HAS_ROLE', { dx: 110, dy: -66, tone: 'bad' }]],
           body: `Every stored relationship has one direction. Ask for \`HAS_ROLE\` pointing into the test app and nothing fits. You get an empty result and no error.\n\nThe responder reads zero rows as "this app has no roles" and moves on, while the app can still open mailboxes. LLM-written Cypher can fail the same way.`,
           note: ['Rule of thumb', 'Test a new pattern on a case you know returns rows before you trust an empty answer.'] },
-        { title: 'The late filter drops apps', kind: 'Avoid', code: 'late', focus: '3-4', state: 'ana:found ops:found ao:hot ben:ghost cy:ghost dev:out ad:out bd:out', tags: [['ben', 'gone', { tone: 'bad', dx: -10, dy: 92 }], ['cy', 'gone', { tone: 'bad', dx: 95, dy: 10 }]],
+        { title: 'The late filter drops apps', kind: 'Avoid', alone: true, code: 'late', focus: '3-4', state: 'ana:found ops:found ao:hot ben:ghost cy:ghost dev:out ad:out bd:out', tags: [['ben', 'gone', { tone: 'bad', dx: -10, dy: 92 }], ['cy', 'gone', { tone: 'bad', dx: 95, dy: 10 }]],
           body: `Next, the review: list all apps and mark which hold \`full_access\`. \`OPTIONAL MATCH\` is Cypher's outer join: missing parts come back as \`null\`.\n\nBut the filter after \`WITH\` runs on finished rows. A \`null\` role is not equal to \`full_access\`, so the HR and wiki apps vanish. Nobody can tell if they were checked.` },
-        { title: 'Filter as part of the pattern', kind: 'Prefer', code: 'inside', focus: '2-3', state: 'ana:found ops:found ao:hot ben:active cy:active dev:out ad:out bd:out', tags: [['ben', 'null', { tone: 'good', dx: -10, dy: 92 }], ['cy', 'null', { tone: 'good', dx: 95, dy: 10 }]],
+        { title: 'Filter as part of the pattern', kind: 'Prefer', alone: true, code: 'inside', focus: '2-3', state: 'ana:found ops:found ao:hot ben:active cy:active dev:out ad:out bd:out', tags: [['ben', 'null', { tone: 'good', dx: -10, dy: 92 }], ['cy', 'null', { tone: 'good', dx: 95, dy: 10 }]],
           body: `A \`WHERE\` directly under \`OPTIONAL MATCH\` belongs to that pattern. It limits what may match, then unmatched apps stay with \`null\`. The report now shows every app as checked.\n\nThe late filter is right when you do want to discard rows. Choose on purpose: is this a condition on the match, or on the result?`,
           facts: { title: 'Reading Cypher', rows: [['(n:Label)', 'node', 'round'], ['-[:TYPE]->', 'relationship', 'arrow'], ['OPTIONAL MATCH', 'outer join', 'null'], ['WHERE', 'part of its MATCH', 'pattern', true]] } },
       ],
@@ -154,11 +171,26 @@ RETURN p` },
         s0: node(-310, 0, 'app'), a1: node(-200, -100, 'a'), b1: node(-200, 100, 'b'), s1: node(-100, 0, 'core'), a2: node(5, -100, 'c'), b2: node(5, 100, 'd'), s2: node(110, 0, 'utils'), a3: node(215, -100, 'e'), b3: node(215, 100, 'f'), s3: node(320, 0, 'log4j'),
         e1: edge('s0', 'a1'), e2: edge('s0', 'b1'), e3: edge('a1', 's1'), e4: edge('b1', 's1'), e5: edge('s1', 'a2'), e6: edge('s1', 'b2'), e7: edge('a2', 's2'), e8: edge('b2', 's2'), e9: edge('s2', 'a3'), e10: edge('s2', 'b3'), e11: edge('a3', 's3'), e12: edge('b3', 's3'),
       },
+      around: `
+        web: http-lib, auth-lib, cache-lib
+        cart: chart-lib, date-lib, csv-lib
+        auth: text-lib, http-lib
+        pay: font-lib, image-lib, zip-lib
+        users: file-lib, zip-lib, hash-lib
+        db: <batch-app, <audit-app, <queue-lib
+        auth-lib: crypto-lib, token-lib
+        http-lib: socket-lib
+        chart-lib: color-lib
+        image-lib: color-lib
+        text-lib: locale-lib
+        date-lib: locale-lib
+        token-lib: json-lib
+        queue-lib: <mail-app`,
       steps: [
         { title: 'A fixed length misses routes', kind: 'Real case', code: 'quant', focus: '5', add: 'web cart auth pay users db wc wa cp au pd ud ca ac', state: 'web:found db:found cart:active pay:active wc:hot cp:hot pd:hot auth:active users:active wa:hot au:hot ud:hot', run: 'web cart pay db',
           body: `The alert is out. You never installed \`log4j\`, so how does it get into \`my-app\`? Ask for exactly three hops with \`{3}\` and you get two routes, one along the top and one along the bottom.\n\n\`report-lib\` and \`search-lib\` also use each other. Routes through those links are longer, so a fixed length does not see them.\n\nExcept for \`log4j\`, the packages are made up.` },
-        { title: 'A quantifier repeats the hop', kind: 'Syntax', code: 'quant', focus: '2,6', state: 'web:found db:found cart:active auth:active users:active wc:hot ca:hot au:hot ud:hot', run: 'web cart auth users db',
-          body: `\`{1,4}\` after the arrow means one to four repeats. Now four routes match, including \`my-app, report-lib, search-lib, index-lib, log4j\`.\n\nThis is a **quantified relationship**. The older \`-[:DEPENDS_ON*1..4]->\` form still works in Neo4j, but it is not part of the GQL standard.` },
+        { title: 'A quantifier repeats the hop', kind: 'Syntax', code: 'quant', focus: '2,6', state: 'web:found db:found cart:active auth:active users:active wc:hot ca:hot au:hot ud:hot', run: 'web cart auth users db', near: 'web cart auth pay users crypto-lib token-lib json-lib socket-lib color-lib locale-lib',
+          body: `\`{1,4}\` after the arrow means one to four repeats. Now four routes match, including \`my-app, report-lib, search-lib, index-lib, log4j\`. Searching from \`my-app\` also means trying the other packages these use, and those are dead ends.\n\nThis is a **quantified relationship**. The older \`-[:DEPENDS_ON*1..4]->\` form still works in Neo4j, but it is not part of the GQL standard.` },
         { title: 'No edge twice, nodes may repeat', kind: 'Semantics', code: 'modes', focus: '1-4', state: 'web:active cart:found auth:active pay:active db:active wc:hot ca:hot ac:hot cp:hot pd:hot', run: 'web cart auth cart pay db', tags: [['cart', 'visited twice', { dx: -40, dy: -56, tone: 'accent' }]],
           body: `Log4j sat up to nine levels down, so you cannot guess a bound. With \`+\` there is none, yet the query ends. By default Cypher never uses the same **relationship** twice in one match.\n\nNodes are different: the bead passes \`report-lib\` twice. Six routes match, and two of them loop back like this.` },
         { title: 'Choose what may repeat', kind: 'Match modes', code: 'modes', focus: '6-9', state: 'web:active cart:active auth:active pay:active db:active wa:hot ac:hot cp:hot pd:hot ca:out', run: 'web auth cart pay db',
@@ -213,12 +245,26 @@ RETURN COUNT(*) AS routes
         web: node(-250, 70, 'Main'), cart: node(-40, -30, 'Broker'), auth: node(150, -130, 'Escrow'), db: node(170, 90, 'Abroad'),
         wc: edge('web', 'cart', 'PAID'), ca: edge('cart', 'auth', 'PAID', { bend: -24 }), ac: edge('auth', 'cart', 'PAID', { bend: -24 }), cd: edge('cart', 'db', 'PAID'),
         pg: panel(-230, -120, 'GQL', ['a language of its own', 'read, write, schema'], { w: 175 }), ps: panel(-20, 150, 'SQL/PGQ', ['a table function in SQL', 'read only'], { w: 185 }),
-        svc: panel(-250, -120, 'account', ['1  Main', '2  Broker', '3  Escrow', '4  Abroad'], { w: 110 }), calls: panel(-90, 175, 'paid', ['1 → 2', '2 → 3', '3 → 2', '2 → 4'], { w: 110 }),
+        svc: panel(-250, -120, 'account', ['1  Main', '2  Broker', '3  Escrow', '4  Abroad', '5  Shop 31', '6  Client 12', '… and many more'], { w: 130 }), calls: panel(-90, 175, 'paid', ['1 → 2', '2 → 3', '3 → 2', '2 → 4', '5 → 1', '6 → 2', '… and many more'], { w: 130 }),
         mode: panel(-230, -120, 'path mode', ['WALK', 'TRAIL', 'SIMPLE', 'ACYCLIC'], { w: 120 }),
         sg: slab(-165, -20, 'ISO GQL', { a: 250, b: 210 }), sq: slab(200, 70, 'SQL/PGQ', { a: 200, b: 150 }),
         neo: node(-255, -38, 'Neo4j'), span: node(-165, -95, 'Spanner'), bq: node(-70, -38, 'BigQuery'), fab: node(-155, 20, 'Fabric'),
         ora: node(130, 50, 'Oracle'), duck: node(250, 50, 'DuckPGQ'), pgs: node(250, 210, 'Postgres 19'),
       },
+      around: `
+        web: <Shop 31, <Shop 47, <Payroll 2
+        cart: <Client 12, <Client 19
+        auth: <Buyer 8, <Buyer 21, <Client 19
+        db: <Trader 5, <Trader 9, <Export 14
+        Shop 31: <Card 660, <Card 712
+        Shop 47: <Card 712
+        Payroll 2: <Employer 3
+        Client 12: <Card 815
+        Buyer 8: <Savings 3
+        Buyer 21: <Loan 40
+        Trader 5: <Loan 40
+        Trader 9: <Fund 6
+        Export 14: <Fund 6, <Client 73`,
       steps: [
         { title: 'One pattern, two standards', kind: 'Concept', code: 'gql', focus: '1-2', add: 'web cart auth db wc ca ac cd pg ps', state: 'web:found cart:active wc:hot', run: 'web cart db',
           body: `A fraud analyst asks where money from the \`Main\` account went. The query must survive a change of database.\n\nVendors used to set graph query languages. ISO then published two standards that share one pattern syntax: **SQL/PGQ** in 2023, as a new part of SQL, and **GQL** in 2024, as a separate language. Only the wrapping differs.\n\nThe accounts are made up.` },
@@ -226,12 +272,12 @@ RETURN COUNT(*) AS routes
           body: `GQL reads, writes and defines graphs. It took much of its form from Cypher, so \`MATCH ... RETURN\` is valid in both.\n\nThey are not identical. Neo4j's Cypher covers most mandatory GQL features, says so in its docs, and adds its own extras. Treat "GQL compatible" as a claim to test on your queries.` },
         { title: 'SQL/PGQ: a view over tables', kind: 'SQL/PGQ', code: 'ddl', focus: '2-9', drop: 'pg', add: 'svc calls', state: 'svc:row0:row1:row2:row3 calls:row0:row1:row2:row3 wc:new ca:new ac:new cd:new',
           body: `The bank already has \`account\` and \`paid\` tables. In SQL/PGQ they stay as they are. \`CREATE PROPERTY GRAPH\` declares which tables are nodes and which are edges, like a view.\n\n\`GRAPH_TABLE\` then runs a pattern and returns rows you can join to other tables. You write with normal \`INSERT\` and \`UPDATE\`.` },
-        { title: 'Path modes: walk and trail', kind: 'Semantics', code: 'modes', focus: '1,6', drop: 'svc calls', add: 'mode', state: 'mode:row0:row1 web:active cart:found auth:active db:active wc:hot ca:hot ac:hot cd:hot', run: 'web cart auth cart db',
+        { title: 'Path modes: walk and trail', kind: 'Semantics', alone: true, code: 'modes', focus: '1,6', drop: 'svc calls', add: 'mode', state: 'mode:row0:row1 web:active cart:found auth:active db:active wc:hot ca:hot ac:hot cd:hot', run: 'web cart auth cart db',
           body: `\`Broker\` and \`Escrow\` pay each other. May a route from \`Main\` to \`Abroad\` go round? The **path mode** decides.\n\n\`WALK\` allows anything to repeat. \`TRAIL\` allows each edge once, so the route shown is legal: it visits \`Broker\` twice but reuses no payment.` },
-        { title: 'Path modes: simple and acyclic', kind: 'Semantics', code: 'modes', focus: '1,6', state: 'mode:row2:row3 web:active cart:active db:active auth:out wc:hot cd:hot ca:out ac:out', run: 'web cart db',
+        { title: 'Path modes: simple and acyclic', kind: 'Semantics', alone: true, code: 'modes', focus: '1,6', state: 'mode:row2:row3 web:active cart:active db:active auth:out wc:hot cd:hot ca:out ac:out', run: 'web cart db',
           body: `\`ACYCLIC\` allows each node once, which leaves the direct route.\n\n\`SIMPLE\` is the same with one exception: the first and last node may be equal. The analyst needs it to find closed loops, where money returns to its origin account.`,
           facts: { title: 'What may repeat', rows: [['WALK', 'nodes and edges', '3 routes'], ['TRAIL', 'nodes', '2 routes'], ['SIMPLE', 'first = last only', '1 route'], ['ACYCLIC', 'nothing', '1 route', true]], note: 'Routes from Main to Abroad with one to six hops.' } },
-        { title: 'Same query, different answer', kind: 'Avoid', code: 'modes', focus: '1,6', state: 'mode:row0:row1 cart:found auth:found web:active db:active ca:hot ac:hot', run: 'web cart auth cart auth cart db', tags: [['auth', 'Spanner counts this lap\nNeo4j does not', { tone: 'bad', dx: 60, dy: -66 }]],
+        { title: 'Same query, different answer', kind: 'Avoid', alone: true, code: 'modes', focus: '1,6', state: 'mode:row0:row1 cart:found auth:found web:active db:active ca:hot ac:hot', run: 'web cart auth cart auth cart db', tags: [['auth', 'Spanner counts this lap\nNeo4j does not', { tone: 'bad', dx: 60, dy: -66 }]],
           body: `Leave the mode out and you get the engine's default. Spanner, BigQuery and Fabric default to \`WALK\`. Cypher forbids repeated relationships, which acts like \`TRAIL\`.\n\nSo this query counts 3 routes on Spanner and 2 on Neo4j. No error, just a fraud report whose numbers change after a migration.`,
           note: ['Rule of thumb', 'If a graph can contain cycles, write the path mode and an upper bound in every variable-length query.'] },
         { title: 'Who supports what', kind: 'December 2026', code: 'pgq', focus: '2-6', drop: 'web cart auth db mode', add: 'sg sq neo span bq fab ora duck pgs', state: 'neo:active span:active bq:active fab:active ora:active duck:active pgs:ghost', tags: [['pgs', 'reverted before release', { tone: 'bad', dx: -170, dy: 20 }]],
@@ -281,9 +327,21 @@ RETURN DISTINCT c.code` },
         wc: edge('web', 'cart', 'SWEEP'), wa: edge('web', 'auth', 'SWEEP'), cp: edge('cart', 'pay', 'SWEEP'), pd: edge('pay', 'db', 'SWEEP'), ad: edge('auth', 'db', 'SWEEP'),
         ca: edge('cart', 'auth', 'SWEEP', { bend: -26 }), ac: edge('auth', 'cart', 'SWEEP', { bend: -26 }),
       },
+      around: `
+        web: <Bank acct 41, <Ledger EU
+        cart: <SUB-7, <SUB-9, <SUB-12
+        auth: <SUB-15, <SUB-18, <Ledger EU
+        pay: <CORP-E, <SUB-21, <Ledger US
+        db: <CORP-F, <SUB-30, <Bank acct 2
+        CORP-E: <SUB-22, <SUB-23
+        CORP-F: <SUB-31, <SUB-33, <Ledger US
+        SUB-7: <Bank acct 44
+        SUB-9: <Bank acct 44
+        SUB-15: <Bank acct 52
+        SUB-31: <Bank acct 60`,
       steps: [
         { title: 'Put a traverser on a node', kind: 'Real case', code: 'loop', focus: '2', add: 'web cart auth pay db wc wa cp pd ad', state: 'web:found', tags: [['web', '1 traverser', { tone: 'accent' }]],
-          body: `A subsidiary, \`SUB-4\`, moves its spare cash up to a central company. This is a **sweep**. Accounting must record every company on the way, or the books do not match.\n\nIn **Gremlin**, the language of Apache TinkerPop, you describe the walk step by step. \`g.V()\` starts at all nodes, called **vertices**. \`has()\` keeps one. A **traverser** now sits on \`SUB-4\`.\n\n\`CORP-D\` is our addition to Amazon's example.` },
+          body: `A subsidiary, \`SUB-4\`, moves its spare cash up to a central company. This is a **sweep**. Accounting must record every company on the way, or the books do not match.\n\nIn **Gremlin**, the language of Apache TinkerPop, you describe the walk step by step. \`g.V()\` starts at all nodes, called **vertices**. \`has()\` keeps one. A **traverser** now sits on \`SUB-4\`.\n\n\`CORP-D\` and the small discs are our addition: companies that sweep up, bank accounts, ledgers.` },
         { title: 'Each step moves them all', kind: 'Traversal', code: 'loop', focus: '3-4', state: 'web:active cart:found auth:found wc:hot wa:hot', run: 'web cart', tags: [['cart', 'traverser', { tone: 'accent' }], ['auth', 'traverser', { tone: 'accent', dx: 0, dy: 98 }]],
           body: `\`out('SWEEP')\` follows every outgoing edge. One traverser becomes two, one on \`CORP-C\` and one on \`CORP-D\`.\n\nThe output of each step feeds the next, like a Unix pipe. \`in()\` walks edges backwards, and \`both()\` ignores direction.` },
         { title: 'repeat() goes deeper', kind: 'Traversal', code: 'loop', focus: '8-10', state: 'web:active cart:active auth:active pay:active db:found wc:hot wa:hot cp:hot ad:hot pd:hot', run: 'web cart pay db',
@@ -432,14 +490,26 @@ MERGE (a)-[:INVITED]->(b)
         rows: node(-260, 20, 'rows'), rd: node(-90, -60, 'MERGE a'), wall: node(90, 20, 'Eager'), wr: node(270, -60, 'MERGE b'),
         f1: edge('rows', 'rd'), f2: edge('rd', 'wall'), f3: edge('wall', 'wr'),
       },
+      around: `
+        h: <s-105, <s-106, <s-107, <s-108, <s-109
+        s1: laptop-9
+        s2: phone-2
+        s3: laptop-9, 10.0.3.7
+        s4: phone-2, 10.0.8.1
+        eu: <user-12, <user-19, <user-23, <user-31, <user-46
+        user-12: laptop-3, team-ops
+        user-19: phone-5, team-ops
+        user-23: phone-8, team-sales
+        user-31: laptop-6
+        user-46: tablet-1, team-sales`,
       steps: [
         { title: 'Every query starts somewhere', kind: 'Concept', code: 'profile', focus: '1-3,5', add: 'plan s1 s2 s3 s4 h r1 r3 r4', state: 'plan:row3 s3:found r3:hot h:active', run: 's3 h',
           body: `Imagine a login service like Clerk's, on a graph database. Each page load asks whose session this is. That query is slow, so users cannot sign in. Put \`PROFILE\` in front and read the plan from the bottom up.\n\nThe bottom line is the **anchor**: how the engine finds its first nodes. From there it **expands** along relationships. Most slow graph queries have a poor anchor or expand too widely.` },
-        { title: 'Scanning a label', kind: 'Avoid', code: 'profile', focus: '2', state: 'plan:row3:row2 s1:active s2:active s3:found s4:active r1:out r3:out r4:out h:out', run: 's1 s2 s3 s4', tags: [['s4', 'reads them all', { tone: 'bad', dx: 0, dy: 90 }]],
-          body: `\`NodeByLabelScan\` reads every \`Session\`, then \`Filter\` throws away all but one. With 50,000 sessions that is 50,000 nodes read to keep one, on every page load.\n\n**DB hits** count this storage work. Compare them with the rows returned. A big gap means the engine reads far more than it needs.` },
+        { title: 'Scanning a label', kind: 'Avoid', code: 'profile', focus: '2', state: 'plan:row3:row2 s1:active s2:active s3:found s4:active r1:out r3:out r4:out h:out', run: 's1 s2 s3 s4', near: 's-105 s-106 s-107 s-108 s-109', tags: [['s4', 'reads them all', { tone: 'bad', dx: 0, dy: 90 }]],
+          body: `\`NodeByLabelScan\` reads every \`Session\`, then \`Filter\` throws away all but one. With 50,000 sessions that is 50,000 nodes read to keep one, on every page load. Users, devices and addresses are not part of the scan.\n\n**DB hits** count this storage work. Compare them with the rows returned. A big gap means the engine reads far more than it needs.` },
         { title: 'Seeking with an index', kind: 'Prefer', code: 'index', focus: '1-2', drop: 'plan', add: 'plan2', state: 'plan2:row2 s3:found r3:hot h:active s1:out s2:out s4:out r1:out r4:out', run: 's3 h',
           body: `With an index on \`id\`, the anchor becomes \`NodeIndexSeek\`: straight to \`s-103\`, then one hop.\n\nThe index only finds the **starting point**. The hop itself follows stored links. So index the properties you start from, and leave out the rest, since every index slows down writes.` },
-        { title: 'When the estimate is wrong', kind: 'Cardinality', code: 'profile', focus: '8-10', drop: 'plan2', add: 'eu he est', move: { s1: [-20, -150], s2: [-60, -40], s3: [-20, 60], s4: [-20, 180] }, state: 'eu:found h:active he:hot s1:active s3:active s4:active r1:hot r3:hot r4:hot est:row1', run: 'eu h s1',
+        { title: 'When the estimate is wrong', kind: 'Cardinality', code: 'profile', focus: '8-10', drop: 'plan2', add: 'eu he est', move: { s1: [-20, -150], s2: [-60, -40], s3: [-20, 60], s4: [-20, 180] }, state: 'eu:found h:active he:hot s1:active s3:active s4:active r1:hot r3:hot r4:hot est:row1', run: 'eu h s1', near: 'eu h',
           body: `A wrong guess is what took Clerk down. The planner picks an anchor by estimating row counts, or **cardinality**. This query can start at the \`shop\` app or at the session. From \`shop\` it fans out to every user and session there.\n\nCompare **Estimated Rows** with **Rows**. A gap this large says the planner worked from a wrong picture, often because the data is skewed. The numbers here are an example.`,
           note: ['What to do', 'Make the pattern more selective or add an index first. Force a start with a USING hint only as a last resort.'] },
         { title: 'Values pasted into text', kind: 'Avoid', code: 'param', focus: '1-4', drop: 'est s1 s2 s3 s4 h eu', add: 'q1 q2 q3 cache c1 c2 c3', state: 'cache:row0:row1:row2', tags: [['cache', 'planned three times', { tone: 'bad', dx: 0, dy: -34 }]],

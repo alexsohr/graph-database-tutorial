@@ -194,15 +194,29 @@ def percentiles(run, start_ids):
         ok: node(-110, 170, 'Adopt'), no: node(110, 170, 'Stop'), go: edge('gdb', 'ok', 'all met'), gn: edge('gdb', 'no', 'any missed'),
         ld: node(-270, 100, 'Reload'), fo: node(-270, -30, 'Failover'), ac: node(80, -130, 'Access'), lg: edge('ld', 'gdb', '4 h?'), fg: edge('fo', 'gdb', '30 s?'), ag: edge('ac', 'gdb', 'who?'),
       },
+      around: `
+        hub: <mobile app, <admin site, <gift cards, <wish list, <reviews, <loyalty, <returns, <support chat, <partner API, <store kiosk, <price alerts, <order history
+        t1: product pages
+        t2: stock check
+        t3: product index
+        t4: payout job
+        mobile app: push sender
+        admin site: audit log
+        returns: label printer
+        reviews: photo store
+        support chat: ticket queue
+        partner API: rate limiter
+        product pages: photo store
+        order history: audit log`,
       steps: [
         { title: 'One question, one rival', kind: 'Setup', add: 'q sql gdb qs qg', code: 'plan', focus: '1-2', state: 'q:found sql:active gdb:active qs:hot qg:hot',
           body: `An online shop wants to know what breaks if login fails. A vendor says its graph database answers fastest. Prove it on your own data.\n\nA proof of concept should end in a decision. Pick the one question that justifies a graph, and test it against the best version of what you already run.\n\nTune the SQL side fairly. A weak baseline proves only that you wanted to win.` },
-        { title: 'The friendly dataset', kind: 'Avoid', add: 't1 t2 t3 t4 t12 t13 t24 t34', code: 'plan', focus: '3', state: 'gdb:active t1:active t2:active t3:active t4:active', run: 't1 t2 t4',
+        { title: 'The friendly dataset', kind: 'Avoid', alone: true, add: 't1 t2 t3 t4 t12 t13 t24 t34', code: 'plan', focus: '3', state: 'gdb:active t1:active t2:active t3:active t4:active', run: 't1 t2 t4',
           tags: [['t2', 'every node: 2 edges', { dy: -58, tone: 'bad' }]],
           body: `A thousand generated nodes, evenly linked, all in memory. Every query returns in 5 ms and the demo gets applause.\n\nReal graphs are uneven. A few nodes, like the login service, hold most of the edges, and those decide your worst latency. Uneven test data, like LDBC's, would show that. This test never touches a hub.` },
-        { title: 'Data with its real shape', kind: 'Prefer', drop: 't12 t13 t24 t34', add: 'hub h1 h2 h3 h4', move: { t1: [90, -130], t2: [285, -130], t3: [90, 100], t4: [285, 100] }, code: 'plan', focus: '3-4', state: 'hub:found h1:hot h2:hot h3:hot h4:hot', run: 't1 hub t4',
+        { title: 'Data with its real shape', kind: 'Prefer', drop: 't12 t13 t24 t34', add: 'hub h1 h2 h3 h4', move: { t1: [90, -130], t2: [285, -130], t3: [90, 100], t4: [285, 100] }, code: 'plan', focus: '3-4', state: 'hub:found h1:hot h2:hot h3:hot h4:hot', run: 't1 hub t4', near: 'hub',
           tags: [['hub', 'the real test', { dx: 0, dy: 88, tone: 'good' }]],
-          body: `In the full copy, 9,000 callers depend on login. Use that copy, with masked ids. Masking must keep the **degree distribution**, the spread of how many edges nodes have.\n\nIf you must sample, take whole neighbourhoods. Picking random nodes cuts most edges. Keep writes running, because production will.` },
+          body: `In the full copy, 9,000 callers depend on login. The picture shows sixteen of them, with made-up names. Use that copy, with masked ids. Masking must keep the **degree distribution**, the spread of how many edges nodes have.\n\nIf you must sample, take whole neighbourhoods. Picking random nodes cuts most edges. Keep writes running, because production will.` },
         { title: 'Read the tail', kind: 'Measure', drop: 'hub t1 t2 t3 t4', add: 'lat', code: 'py', focus: '9-10', state: 'lat:row2 gdb:active sql:active',
           tags: [['lat', '1 in 100 waits 2 s', { dy: -34, tone: 'accent' }]],
           body: `An average hides hubs. Report **p50, p95 and p99**. If p95 is 70 ms, then 95 of 100 requests finish within 70 ms.\n\nHere the graph beats SQL everywhere and still misses the 1 s target at p99. Look at which start nodes sit in that last 1%.`,
@@ -244,13 +258,27 @@ SET d.source = $source, d.seenAt = datetime()` },
         cdc: node(-110, -80, 'CDC writer'), sc: edge('sql', 'cdc'), cp: edge('cdc', 's1'),
         a2: node(-300, 100, 'LLM agent', { badge: 'as the user' }), tl: node(-105, 110, 'Query tools', { badge: 'read only' }), at: edge('a2', 'tl'), tp: edge('tl', 's1'),
       },
+      around: `
+        env: <search, <cart, <stock, <email, <pricing, <returns, <reviews, <invoices, <cart-db, <stock-db
+        s2: cart, stock, Team Orders
+        s1: fraud-check, Team Pay
+        db: Team Finance, ledger-disk
+        cart: cart-db
+        stock: stock-db
+        search: search-index
+        email: mail-queue
+        returns: Team Orders
+        invoices: Team Finance
+        reviews: search-index
+        pricing: price-rules
+        fraud-check: risk-rules`,
       steps: [
         { title: 'The design on the table', kind: 'Scenario', add: 'app sql ag s1 s2 db env dup as ap gp r1 r2 v1 v2 dd', code: 'bad', focus: '1-4',
-          body: `An online shop shows you its service graph for incident work. When \`ledger\` fails at night, on-call will ask it what else is down. The API writes to Postgres and to the graph. An agent queries it. The demo runs well.\n\nFind the defects before reading on. There are five. We take the ones that cost the most to fix later first.` },
+          body: `An online shop (made up) shows you its service graph for incident work. When \`ledger\` fails at night, on-call will ask it what else is down. The API writes to Postgres and to the graph. An agent queries it. The demo runs well.\n\nFind the defects before reading on. There are five. We take the ones that cost the most to fix later first.` },
         { title: 'Defect 1: one generic edge', kind: 'Avoid', code: 'bad', focus: '4', state: 'r1:hot r2:hot dd:hot s1:active s2:active db:active', run: 's2 s1 db',
           tags: [['s2', 'calls? owns? hosts?', { dy: -58, tone: 'bad' }]],
           body: `Every link is \`RELATED_TO\` with a \`type\` string. Each hop must read all edges and then filter. A typo in \`type\` creates a new kind of link that no query finds.\n\nAsk the team to write "what breaks if ledger fails?" That query shows the problem at once.` },
-        { title: 'Defect 2: the prod hub', kind: 'Avoid', drop: 'r1 r2 dd', add: 'd1 d2', code: 'good', focus: '6', state: 'd1:new d2:new env:active v1:hot v2:hot s2:active db:active', run: 's2 env db',
+        { title: 'Defect 2: the prod hub', kind: 'Avoid', drop: 'r1 r2 dd', add: 'd1 d2', code: 'good', focus: '6', state: 'd1:new d2:new env:active v1:hot v2:hot s2:active db:active', run: 's2 env db', near: 'env',
           tags: [['env', 'links everything', { dx: -20, dy: -80, tone: 'bad' }]],
           body: `The edges now have types. But \`prod\` is a node with 80,000 edges. Any loose path reaches it in two hops, and then "everything is affected". On-call wakes every team.\n\nA value that nearly every node shares does not help you navigate. Make it a property and index it.` },
         { title: 'Defect 3: two copies of pay', kind: 'Avoid', drop: 'env', add: 'dd', code: 'good', focus: '1-2', state: 'dup:active s1:active d2:hot dd:hot db:active',
@@ -320,12 +348,26 @@ def recent_changes(service_id: str, user: User) -> list:
         t1: node(190, -130, 'similar()'), t2: node(190, 130, 'causes()'), bot: node(320, 0, 'Copilot'), gt1: edge('t1', 'g'), gt2: edge('t2', 'g'), b1: edge('bot', 't1'), b2: edge('bot', 't2'),
         ev: node(30, 175, 'Eval set', { badge: 'in CI' }), eb: edge('ev', 't2'),
       },
+      around: `
+        web: <web-shop, <mobile-app
+        pay: fraud-check, ledger
+        team: <ledger
+        web-shop: search, Team Web
+        mobile-app: Team Mobile, <Deploy 805
+        search: <Deploy 809, Team Search, <Incident 64
+        fraud-check: Team Risk, <Runbook fraud
+        Team Search: <recommend
+        recommend: <Deploy 811
+        Team Web: <reviews
+        reviews: <Deploy 803, <Incident 58
+        Team Mobile: <push-sender
+        push-sender: <Deploy 807`,
       steps: [
         { title: 'Start with the questions', kind: '1. Scope', add: 'inc web pay dep team e1 e2 e3 e4', code: 'walk', focus: '1-6', state: 'inc:found web:active pay:active dep:found e1:hot e2:hot e3:hot', run: 'inc web pay dep',
-          body: `Checkout is failing at an online shop. The on-call engineer asks what Meta's engineers ask: what changed? And who owns it, and have we seen this before? The cause is a deploy to payments, one dependency away.\n\nThe answer is a path of unknown length, needed live. That passes the test for a graph.` },
+          body: `Checkout is failing at an online shop. The on-call engineer asks what Meta's engineers ask: what changed? And who owns it, and have we seen this before? The cause is a deploy to payments, one dependency away. The other deploys, faded, hit services that checkout does not depend on. (All names are made up.)\n\nThe answer is a path of unknown length, needed live. That passes the test for a graph.` },
         { title: 'Model only what they need', kind: '2. Model', add: 'rb old e5 e6', code: 'walk', focus: '2-3', state: 'inc:active web:active pay:active dep:active team:active rb:new old:active e5:new e6:new',
           body: `Five node types answer all three questions. Edges are typed and directed. A deploy is a node because it has a time, an author and a target.\n\nRegion and environment stay properties, so no hub forms. Metrics and logs stay in their own store. The graph holds a link to them.` },
-        { title: 'Agree on what words mean', kind: '3. Ontology', code: 'shape', focus: '4-11', state: 'pay:found team:found e4:hot inc:out dep:out rb:out old:out e1:out e3:out e5:out e6:out web:out e2:out',
+        { title: 'Agree on what words mean', kind: '3. Ontology', alone: true, code: 'shape', focus: '4-11', state: 'pay:found team:found e4:hot inc:out dep:out rb:out old:out e1:out e3:out e5:out e6:out web:out e2:out',
           tags: [['team', 'exactly one owner', { dx: 100, dy: -36, tone: 'good' }]],
           body: `Is a "service" a repo, a deployment or a product? Write short definitions, reuse existing terms, and turn key rules into checks.\n\nHere SHACL says each service has exactly one owning team. You can keep this file in Git and run it on each load. You do not need an RDF database for it.` },
         { title: 'Feed it from the owners', kind: '4. Ingestion', drop: 'inc web pay dep team rb old', add: 'k8 cm tx ig g i1 i2 i3 i4', code: 'shape', focus: '4-5', state: 'k8:active cm:active tx:active ig:found i4:hot g:active', run: 'cm ig g',

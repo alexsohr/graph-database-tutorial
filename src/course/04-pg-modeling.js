@@ -31,6 +31,21 @@ RETURN t.name AS must_patch,
         d1: edge('api', 'db', 'DEPENDS_ON'), d2: edge('web', 'api', 'DEPENDS_ON'), o1: edge('api', 't1', 'OWNED_BY'), o2: edge('web', 't2', 'OWNED_BY'),
         cu: node(-90, 190, 'Credit files'), cu1: edge('web', 'cu', 'READS'),
       },
+      around: `
+        api: XML library, JSON library
+        web: XML library, PDF library
+        t1: <Login API, <Search API, <Nightly batch
+        t2: <Help centre, <Fraud alerts
+        Login API: Crypto library, JSON library
+        Search API: Search library, Logging library
+        Nightly batch: Logging library, Score API
+        Help centre: Template library, Search library
+        Fraud alerts: Mail library, Template library
+        Score API: Data team, Math library
+        Data team: <Report builder, <Data exports
+        Report builder: PDF library, Math library
+        Data exports: Crypto library
+        cu: <Score API, <Data exports`,
       steps: [
         { title: 'Begin with one real question', kind: 'Concept', add: 'q',
           body: `An alert arrives: Apache Struts has a critical flaw, patch within 48 hours. The security lead asks which teams must act. If the answer is late, a public application stays open to attack.\n\nWrite that question in plain words before drawing anything. A graph model is good or bad only in relation to the questions it must answer.`,
@@ -38,12 +53,12 @@ RETURN t.name AS must_patch,
         { title: 'The source system is not a model', kind: 'Avoid', add: 'a1 l a2 at e1 e2 e3', code: 'bad', focus: '1-6', state: 'at:active l:active',
           tags: [['at', 'the owner is a text value', { dy: 125, dx: -20, tone: 'bad' }]],
           body: `The quick start is to load the CMDB, the company's asset database, as it is. Every thing is an \`Asset\`, every link is a node, every owner is a string.\n\nThe data is all there, yet the question needs several hops per dependency. It ends on text you cannot follow to a team.` },
-        { title: 'Nouns become nodes', kind: 'Prefer', drop: 'a1 l a2 at', add: 'db api web t1 t2', code: 'good', focus: '1-3', state: 'q:row0:row1 db:active api:active web:active t1:active t2:active',
+        { title: 'Nouns become nodes', kind: 'Prefer', alone: true, drop: 'a1 l a2 at', add: 'db api web t1 t2', code: 'good', focus: '1-3', state: 'q:row0:row1 db:active api:active web:active t1:active t2:active',
           body: `Read the question again and mark the nouns: **teams**, **applications**, **library**. Each becomes a node label, the type tag on a node.\n\nUse the words the security lead uses, so people who never write queries can review the model. The applications and teams here are illustrative, not Equifax's real records.` },
-        { title: 'Verbs become relationships', kind: 'Prefer', add: 'd1 d2 o1 o2', code: 'good', focus: '2-3', state: 'q:row0:row1 d1:new d2:new o1:new o2:new',
+        { title: 'Verbs become relationships', kind: 'Prefer', alone: true, add: 'd1 d2 o1 o2', code: 'good', focus: '2-3', state: 'q:row0:row1 d1:new d2:new o1:new o2:new',
           body: `Now mark the verbs: applications **depend on** libraries, teams **own** applications. Each verb becomes a relationship type with a direction.\n\nNothing else has been added. Two node types would have been too few and ten would be guesses.` },
         { title: 'Walk the question', kind: 'Test', code: 'good', state: 'db:found api:active web:active t1:found t2:found d1:hot d2:hot o1:hot o2:hot', run: 'db api web t2',
-          body: `Trace the question with a finger. Start at \`Apache Struts\`, go back along \`DEPENDS_ON\` to the dispute portal, then across to its team. That team gets the patch order by name, not one email among 400.\n\nWhen you need a detour or a text comparison on the way, the model is wrong for this question.` },
+          body: `Trace the question with a finger. Start at \`Apache Struts\`, go back along \`DEPENDS_ON\` to the dispute portal, then across to its team. That team gets the patch order by name, not one email among 400. The faded applications do not depend on Struts, so the query never reads them.\n\nWhen you need a detour or a text comparison on the way, the model is wrong for this question.` },
         { title: 'Let the next question extend it', kind: 'Grow', add: 'cu cu1', code: 'good', state: 'cu:active cu1:new web:active', run: 'db api web cu',
           body: `Legal now asks what data an attacker could reach through the portal. One new label and one relationship answer it, and the first query still works.\n\nAdding is cheap in a property graph. Changing the meaning of something already in use is the expensive part.` },
         { title: 'Know what to leave out', kind: 'Rule of thumb', state: 'db:active api:active web:active t1:active t2:active cu:active', code: 'good',
@@ -87,6 +102,21 @@ RETURN s.name, v.version` },
         lab: panel(-235, 150, 'labels on Claims portal', ['Service', 'Public'], { w: 165 }),
         many: panel(-235, 163, 'labels on Claims portal', ['Service', 'Tier1', 'Log4j2_14_1', 'EuWest1'], { w: 165 }),
       },
+      around: `
+        s: Team Claims
+        r: <Claims intake, <Address lookup, <Tax forms, <Letter printing, <ID check, <Case archive
+        b: Team Cases, host-17
+        c: Team Finance, host-22
+        Claims intake: Team Claims, host-17
+        Address lookup: Team Data, host-31
+        Tax forms: Team Finance, host-22
+        Letter printing: Team Output, host-40
+        ID check: Team Identity, host-31
+        Case archive: Team Cases, host-40
+        Team Identity: <Badge system
+        Badge system: Log4j 2.17.1
+        Team Data: <Map viewer
+        Map viewer: Log4j 2.17.1`,
       steps: [
         { title: 'Three places for one fact', kind: 'Concept', add: 's p', state: 's:active',
           body: `The Log4j news breaks, and a department must find every service that uses it. Its claims portal has three recorded facts: a tier, a library version, and that it faces the internet. (The services here are made up.)\n\nEach fact could be a **property** (a value on the node), a **node** of its own, or a **label** (a type tag). The choice decides which questions are cheap.` },
@@ -95,13 +125,13 @@ RETURN s.name, v.version` },
         { title: 'Equal text is not a link', kind: 'Avoid', add: 'b p2', code: 'bad', focus: '2-4', state: 'p:row1 p2:row1 s:active b:active',
           tags: [['b', 'same library, no match', { dy: 100, dx: -40, tone: 'bad' }]],
           body: `Security asks which other services use the same Log4j version. With a property, the query compares the claims portal with every other service.\n\nIt also trusts spelling. Two pipelines wrote the version differently, so \`Case search\` is missing from the answer. It stays unpatched and nobody sees an error.` },
-        { title: 'A thing you travel through', kind: 'Prefer', drop: 'p p2', add: 'r c sr br cr', code: 'good', focus: '2-3', state: 'r:found sr:hot br:hot cr:hot', run: 's r b',
-          body: `Make the library version a node. All three services point at one \`LibraryVersion\`, and "who shares it" is two hops.\n\nSpelling is settled once, when the node is created. Afterwards every reader follows the same link, and Case search is on the patch list.` },
-        { title: 'It has facts of its own', kind: 'Prefer', add: 'v vr', code: 'good', state: 'v:active vr:new r:found', run: 'v r c',
+        { title: 'A thing you travel through', kind: 'Prefer', drop: 'p p2', add: 'r c sr br cr', code: 'good', focus: '2-3', state: 'r:found sr:hot br:hot cr:hot', run: 's r b', near: 'r',
+          body: `Make the library version a node. All nine services that use it point at one \`LibraryVersion\`, and "who shares it" is two hops.\n\nSpelling is settled once, when the node is created. Afterwards every reader follows the same link, and Case search is on the patch list.` },
+        { title: 'It has facts of its own', kind: 'Prefer', add: 'v vr', code: 'good', state: 'v:active vr:new r:found', run: 'v r c', near: 'r',
           body: `The advisory CVE-2021-44228 affects the library version, and that version has a release date. A property on the claims portal has no place to hang those facts.\n\nThis is the clearest sign of a node: other things need to connect to it.` },
         { title: 'A label is a way in', kind: 'Label', add: 'lab', code: 'label', focus: '1-2', state: 'lab:row1 s:found',
-          body: `Which services do you patch first? The ones that face the internet. They are a small, fixed category, and many queries begin with them, so give them a second label.\n\nThe database can go straight to nodes with a label. Labels suit categories with few members in the list: \`Public\`, \`Deprecated\`, \`Critical\`.` },
-        { title: 'Labels are not values', kind: 'Avoid', drop: 'lab', add: 'many', code: 'label', state: 'many:row1:row2:row3',
+          body: `Which services do you patch first? The ones that face the internet, here only the claims portal. They are a small, fixed category, and many queries begin with them, so give them a second label.\n\nThe database can go straight to nodes with a label. Labels suit categories with few members in the list: \`Public\`, \`Deprecated\`, \`Critical\`.` },
+        { title: 'Labels are not values', kind: 'Avoid', alone: true, drop: 'lab', add: 'many', code: 'label', state: 'many:row1:row2:row3',
           body: `Tier, version and region as labels turn every new value into a schema change. Each Log4j release would add a label, and "tier above 2" cannot be asked.\n\nIf the list of values grows each month, it belongs in a property or a node.`,
           facts: { title: 'Which one?', rows: [['Read after arriving', 'tier', 'property'], ['Shared and travelled', 'library version', 'node'], ['Has its own facts', 'library version', 'node'], ['Fixed way in', 'public', 'label']], note: 'A shared node with millions of links becomes a hub. See the lesson on taming supernodes.' } },
       ],
@@ -264,24 +294,36 @@ ALTER CURRENT GRAPH TYPE SET {
         gt: panel(-60, 165, 'graph type', ['Patient: id key, name, birthDate', 'Drug: id key', 'Patient PRESCRIBED Drug'], { w: 215 }),
         x: node(270, -10, 'Visit note'),
       },
+      around: `
+        a: Asthma, Dr 12, Blood test 88, Visit Mar 3
+        b: Ear infection, Dr 40, Visit Jun 9
+        s: Asthma, Dr 12, Blood test 88, Visit Mar 3, Ear infection, Dr 40, Visit Jun 9
+        p1: Patient P-12, Patient P-31
+        p2: Patient P-44, Patient P-52
+        Patient P-12: Dr 12, Diabetes
+        Patient P-31: Dr 15, Latex allergy
+        Patient P-44: Dr 40, Migraine
+        Patient P-52: Dr 41, Ibuprofen
+        Dr 15: Ward 3
+        Dr 41: Room 6`,
       steps: [
         { title: 'Two writers, two truths', kind: 'Avoid', add: 'p1 p2 a b w1 w2', code: 'bad', state: 'a:active b:active',
           tags: [['b', 'same patient, twice', { dx: 150, dy: 10, tone: 'bad' }]],
-          body: `A hospital and a clinic both send data about patient \`P-7\`. One uses the legal name, the other a nickname. (This patient is made up.) A property graph usually accepts whatever you write.\n\n\`MERGE\` matches the whole pattern or creates it. The patterns differ, so you now have two nodes for one person.` },
+          body: `A hospital and a clinic both send data about patient \`P-7\`. One uses the legal name, the other a nickname. (All patients here are made up.) A property graph usually accepts whatever you write.\n\n\`MERGE\` matches the whole pattern or creates it. The patterns differ, so you now have two nodes for one person.` },
         { title: 'The damage is a missing path', kind: 'Failure', add: 'inc t i1 o1', code: 'bad', state: 'inc:active a:active i1:hot b:out t:out o1:out', run: 'inc a',
           tags: [['t', 'allergy never seen', { dx: 0, dy: 105, tone: 'bad' }]],
           body: `The allergy is attached to one copy, the prescription to the other. Amoxicillin is a kind of penicillin, but "is this patient allergic to what we prescribed?" finds nothing.\n\nNo query fails. In a graph, a duplicate node silently cuts paths, which is worse than a duplicate row.` },
-        { title: 'Make the id unique first', kind: 'Fix', drop: 'a b', add: 's g1 g2 i2 o2', code: 'good', state: 's:found i2:hot o2:hot', run: 'inc s t',
-          body: `Add a uniqueness constraint and \`MERGE\` on the id alone. Both feeds land on one node, and the doctor sees the allergy. Deciding that two people are the same, and giving them one id, is a separate job done before this.\n\nThe constraint also creates an index on the id, so the lookup inside \`MERGE\` is fast. This one is in every Neo4j edition.` },
-        { title: 'Say what must be there', kind: 'Enterprise', add: 'rules', code: 'more', state: 'rules:row1:row2:row3 s:active',
+        { title: 'Make the id unique first', kind: 'Fix', drop: 'a b', add: 's g1 g2 i2 o2', code: 'good', state: 's:found i2:hot o2:hot', run: 'inc s t', near: 's',
+          body: `Add a uniqueness constraint and \`MERGE\` on the id alone. Both feeds land on one node with the visits, tests and doctors from both sides, and the doctor sees the allergy. Deciding that two people are the same, and giving them one id, is a separate job done before this.\n\nThe constraint also creates an index on the id, so the lookup inside \`MERGE\` is fast. This one is in every Neo4j edition.` },
+        { title: 'Say what must be there', kind: 'Enterprise', alone: true, add: 'rules', code: 'more', state: 'rules:row1:row2:row3 s:active',
           body: `A unique constraint ignores nodes that have no id at all, so a patient without one can still be loaded twice. A **key** constraint requires the id to exist and to be unique. Existence and type constraints cover the other properties.\n\nIn Neo4j these three need Enterprise Edition. On Community, check them in the pipeline.` },
-        { title: 'Describe the whole model', kind: 'Graph type', drop: 'rules', add: 'gt', code: 'type', state: 'gt:row0:row1:row2 o2:hot s:active t:active',
+        { title: 'Describe the whole model', kind: 'Graph type', alone: true, drop: 'rules', add: 'gt', code: 'type', state: 'gt:row0:row1:row2 o2:hot s:active t:active',
           body: `Single constraints cannot say which nodes a relationship may join. A **graph type** can: labels, property types, keys and the ends of \`PRESCRIBED\` in one statement.\n\nIt became generally available in Neo4j 2026.06, for Cypher 25 on Enterprise Edition.` },
-        { title: 'SET replaces everything', kind: 'Watch out', code: 'type', focus: '1', state: 'gt:active',
+        { title: 'SET replaces everything', kind: 'Watch out', alone: true, code: 'type', focus: '1', state: 'gt:active',
           tags: [['gt', 'old constraints are gone', { dx: -190, dy: 70, tone: 'accent' }]],
           body: `\`ALTER CURRENT GRAPH TYPE SET\` overwrites the previous graph type **and** existing constraints. Keep the full definition in version control and review it like a migration.\n\nExisting data that breaks a rule blocks the rule, so clean up first.`,
           note: ['Merging duplicates', 'APOC\'s `apoc.refactor.mergeNodes` moves all relationships to one node. Say how to treat each property: with a per-property map, any you do not list are overwritten by the last node in the list.'] },
-        { title: 'Strict core, open edge', kind: 'Rule of thumb', add: 'x', code: 'type', state: 's:active t:active x:ghost o2:hot',
+        { title: 'Strict core, open edge', kind: 'Rule of thumb', alone: true, add: 'x', code: 'type', state: 's:active t:active x:ghost o2:hot',
           tags: [['x', 'not in the type: allowed', { dx: -20, dy: 170, tone: 'quiet' }]],
           body: `Graph types are **open**: anything you do not mention stays free. Lock the labels that many systems write, such as \`Patient\`, and leave exploratory data like visit notes loose until it settles.`,
           facts: { title: 'Neo4j schema tools', rows: [['Unique', 'all editions', 'start here'], ['Key, exists, type', 'Enterprise', 'core labels'], ['Graph type', '2026.06+, Ent.', 'whole model']] } },
@@ -323,28 +365,44 @@ MERGE (a)-[f:FOLLOWS]->(b)
 SET f.since = row.since` },
       },
       scene: {
-        ts: panel(-220, -130, 'person', ['1  alice  city 9', '2  bob  city 9', '3  cathy  city 4'], { w: 170 }),
-        tt: panel(50, -140, 'city', ['9  Oakland', '4  San Jose'], { w: 130 }),
-        td: panel(-170, 90, 'follow', ['1 → 2  2011', '1 → 3  2012'], { w: 170 }),
+        ts: panel(-240, -30, 'person', ['1  alice  city 9', '2  bob  city 9', '3  cathy  city 4', '4  dana  city 9', '5  erik  city 7', '6  femi  city 7', '7  goran  city 4', '… and many more'], { w: 170 }),
+        tt: panel(160, -30, 'city', ['9  Oakland', '4  San Jose', '7  Fresno', '2  Reno', '… and many more'], { w: 130 }),
+        td: panel(-30, -30, 'follow', ['1 → 2  2011', '1 → 3  2012', '4 → 2  2012', '4 → 5  2013', '6 → 2  2013', '7 → 3  2014', '… and many more'], { w: 170 }),
         ch: node(-60, 30, 'Alice'), le: node(130, 130, 'Bob'), se: node(130, -70, 'Cathy'), pa: node(300, 40, 'Oakland'), di: node(300, -160, 'San Jose'),
-        dn: node(30, 130, 'Follow row'),
+        dn: node(100, 150, 'Follow row'),
         c1: edge('ch', 'le', 'FOLLOWS'), c2: edge('ch', 'se', 'FOLLOWS'), o1: edge('le', 'pa', 'LIVES_IN'), o2: edge('se', 'di', 'LIVES_IN'), o3: edge('ch', 'pa', 'LIVES_IN', { at: 0.4 }),
         tg: node(-230, -90, 'Hiking'), t1: edge('ch', 'tg', 'LIKES'),
         idp: panel(-230, 130, 'Alice: properties', ['handle: alice', 'name: Alice'], { w: 170 }),
       },
+      around: `
+        le: <Dana, <Femi
+        se: <Goran
+        pa: <Dana, <Hana
+        di: <Goran, <Ivan
+        Dana: Erik, Climbing
+        Erik: Fresno, Cooking
+        Femi: Fresno, Chess
+        Hana: Ivan, Jazz
+        Ivan: Chess
+        Goran: Cooking
+        tg: <Erik, <Hana, <Karim
+        Karim: Fresno, Lena
+        Lena: Reno, Jazz
+        Reno: <Milo
+        Milo: Climbing`,
       steps: [
         { title: 'A schema you know well', kind: 'Relational', add: 'ts tt td', code: 'sql', state: 'td:active',
           body: `You run a social app on SQL. To show Alice her page, you need the people she follows and where they live. This small schema is an illustration, not Facebook's own.\n\nThere are three tables: people, cities, and a join table for who follows whom. Translation is mostly mechanical. The value comes from the few places where you should **not** translate one to one.` },
         { title: 'Do not carry the keys across', kind: 'Avoid', add: 'dn', code: 'bad', focus: '2-4', state: 'dn:active ts:row0 td:row0:row1',
           tags: [['dn', 'joins by value, again', { dx: 90, dy: -75, tone: 'bad' }]],
           body: `The common first import makes one label per table, join tables included, and keeps foreign keys as properties.\n\nEvery hop from Alice to a friend still matches ids by value. You pay for a graph database and still run the same joins on every page view.` },
-        { title: 'Entity rows become nodes', kind: 'Prefer', drop: 'ts tt td dn', add: 'ch le se pa di', code: 'load', focus: '1-3', state: 'ch:active le:active se:active pa:active di:active',
+        { title: 'Entity rows become nodes', kind: 'Prefer', alone: true, drop: 'ts tt td dn', add: 'ch le se pa di', code: 'load', focus: '1-3', state: 'ch:active le:active se:active pa:active di:active',
           body: `A table that describes a thing becomes a label, and each row a node. TAO calls these typed objects.\n\nUse the business key, here \`handle\`, as the identity. Drop the technical key when a business key exists. Put a unique constraint on it before loading, or each \`MERGE\` scans the label.` },
-        { title: 'Foreign keys become edges', kind: 'Prefer', add: 'o1 o2 o3', code: 'load', focus: '6-7', state: 'o1:new o2:new o3:new',
+        { title: 'Foreign keys become edges', kind: 'Prefer', alone: true, add: 'o1 o2 o3', code: 'load', focus: '6-7', state: 'o1:new o2:new o3:new',
           body: `\`city_fk\` was only ever a pointer. Replace it with a \`LIVES_IN\` relationship and delete the column.\n\nLoad all nodes first and the links in a second pass, so both ends exist when a link is created.` },
         { title: 'Join tables become edges too', kind: 'Prefer', add: 'c1 c2', code: 'load', focus: '5-9', state: 'c1:hot c2:hot ch:found', run: 'ch le pa',
-          body: `\`follow\` joins two people and adds a year. That is a relationship with a property.\n\nThe exception: if other tables reference the join table, or it links three things, it was an entity all along. In the TAO paper, a check-in links a person, a place and comments, so it is an object. Make it a node.` },
-        { title: 'Clean up what SQL forced', kind: 'Prefer', add: 'tg t1 idp', code: 'sql', focus: '4', state: 'tg:active t1:new idp:row0',
+          body: `\`follow\` joins two people and adds a year. That is a relationship with a property. Alice's page now reads her own links. The faded rest of the network stays unread.\n\nThe exception: if other tables reference the join table, or it links three things, it was an entity all along. In the TAO paper, a check-in links a person, a place and comments, so it is an object. Make it a node.` },
+        { title: 'Clean up what SQL forced', kind: 'Prefer', add: 'tg t1 idp', code: 'sql', focus: '4', state: 'tg:active t1:new idp:row0', near: 'tg',
           body: `Columns \`like1\` to \`like3\` were a list in disguise. Make likes nodes if you travel through them, as in "who else likes hiking?", or a list property if you only show them.\n\nLeave out null and default values. In a graph a missing property simply is not there.` },
         { title: 'Keep the system of record', kind: 'Rule of thumb', code: 'load', state: 'ch:active le:active se:active pa:active di:active',
           body: `Facebook kept MySQL as the storage under TAO. In your case too, the tables often stay in charge and the graph is a view fed from them. Then every node needs the source key, and deletes in SQL must reach the graph too. Otherwise a deleted account still shows up as a friend.`,

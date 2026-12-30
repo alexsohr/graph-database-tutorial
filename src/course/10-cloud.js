@@ -82,6 +82,18 @@ RETURN k.name` },
         pay: node(-60, 0, 'vm-42'), db: node(190, -90, 'admin ssh key'), q: node(190, 90, 'ticket'), team: node(-280, -90, 'web team'), dep: node(-280, 90, 'Log4j flaw'), host: node(-60, 170, 'public subnet'),
         e1: edge('pay', 'db', 'HOLDS'), e2: edge('q', 'pay', 'ABOUT'), e3: edge('team', 'pay', 'OWNS'), e4: edge('dep', 'pay', 'AFFECTS'), e5: edge('pay', 'host', 'IN'),
       },
+      around: `
+        pay: disk-7, port 443, port 22, <web-app, image v3, <backup job, <firewall rule, <scan 118
+        host: <vm-43, <vm-44, <load balancer
+        dep: vm-43, vm-51, web-app
+        team: vm-44, web-app
+        db: <vm-07, admin role
+        q: engineer 5
+        load balancer: port 443
+        image v3: <vm-51
+        backup job: storage bucket
+        admin role: storage bucket
+        vm-07: private subnet`,
       steps: [
         { title: 'One writer, shared storage', kind: 'Architecture', add: 'app w r1 r2 vol aw a1 a2 wv v1 v2', code: 'ends', focus: '1-3', state: 'w:found vol:active aw:hot wv:hot', run: 'app w vol',
           body: `Which unpatched machine is open to the internet and holds a powerful key? A scanner writes what it finds, and a security team asks. This is an example setup, not Wiz's own.\n\nA Neptune Database cluster has one writer and up to 15 readers. They all use the same storage volume, which keeps copies in three zones. Adding a reader copies no data. It adds memory and CPU for queries.`,
@@ -97,12 +109,12 @@ RETURN k.name` },
         { title: 'Bulk load from S3', kind: 'Loading', add: 's3 sw', drop: 'r2', code: 'load', focus: '2-4,7-8', state: 's3:active w:found sw:hot wv:hot', run: 's3 w vol',
           body: `A new customer's first scan is millions of rows. For that first load, use the bulk loader. It reads CSV from S3, nodes first and then edges when both sit under one prefix.\n\nGive every edge an explicit id. Without one, the loader cannot detect duplicate edges or resume after a corrected edge file.`,
           note: ['Trade-off', '`failOnError=False` skips bad rows and carries on. Read the error report or the graph has holes, and a risky path goes unseen.'] },
-        { title: 'A query that says too little', kind: 'Avoid', drop: 'app w r1 vol s3', add: 'pay db q team dep host e1 e2 e3 e4 e5', code: 'bad', focus: '1-2', state: 'pay:active db:active q:active team:active dep:active host:active e1:hot e2:hot e3:hot e4:hot e5:hot',
-          tags: [['pay', 'reads all 5 edges', { dx: 10, dy: -66, tone: 'bad' }]],
-          body: `Which key does this machine hold? The query gives no edge type, no direction, and no label on the far end. Neptune has to expand every edge around \`vm-42\`, then throw most of them away.\n\nWriting the name into the query text also defeats Neptune's plan cache, which by default keeps plans for fast **parameterized** queries.` },
+        { title: 'A query that says too little', near: 'pay', kind: 'Avoid', drop: 'app w r1 vol s3', add: 'pay db q team dep host e1 e2 e3 e4 e5', code: 'bad', focus: '1-2', state: 'pay:active db:active q:active team:active dep:active host:active e1:hot e2:hot e3:hot e4:hot e5:hot',
+          tags: [['pay', 'reads all 13 edges', { dx: 10, dy: -66, tone: 'bad' }]],
+          body: `Which key does this machine hold? The query gives no edge type, no direction, and no label on the far end. Neptune has to expand all 13 edges around \`vm-42\`, then throw most of them away.\n\nWriting the name into the query text also defeats Neptune's plan cache, which by default keeps plans for fast **parameterized** queries.` },
         { title: 'Say what you know', kind: 'Prefer', code: 'good', focus: '1-3', state: 'pay:found db:found e1:hot q:out team:out dep:out host:out e2:out e3:out e4:out e5:out', run: 'pay db',
           tags: [['pay', 'found by ~id', { dx: 0, dy: -66, tone: 'good' }]],
-          body: `Name the edge type, its direction and the target label. Start from \`~id\`, Neptune's built-in unique id. A plain \`id\` property has no uniqueness rule.\n\nIf a property always exists, say so with \`IS NOT NULL\`. A bare property read behaves like an optional join.` },
+          body: `Name the edge type, its direction and the target label. Start from \`~id\`, Neptune's built-in unique id. A plain \`id\` property has no uniqueness rule. The other 12 edges are skipped.\n\nIf a property always exists, say so with \`IS NOT NULL\`. A bare property read behaves like an optional join.` },
         { title: 'Database or Analytics', kind: 'Decision', drop: 'pay db q team dep host', add: 'app w r1 vol ana aw a1 wv v1 va', code: 'ends', focus: '1', state: 'vol:active ana:found va:hot', run: 'vol ana',
           body: `Neptune Analytics is a separate engine that holds the graph in memory. Use it for algorithms, exploration and vector search, all in openCypher.\n\nLoad it from the Database, a snapshot or S3. Vectors come only from S3 or upserts. That is a second copy, so decide how old it may be. For short jobs or one graph per agent, Graph Sessions stop when idle.`,
           facts: { title: 'Which engine', rows: [['Access check in an API', 'Database', 'many small reads', true], ['Find communities', 'Analytics', 'whole graph'], ['Vector plus hops', 'Analytics', 'one query'], ['RDF and SPARQL', 'Database', 'only option']] } },
@@ -151,7 +163,7 @@ STORING (added_at),
 INTERLEAVE IN Card;` },
       },
       scene: {
-        tw: panel(-250, -120, 'Account', ['7  Reef Shoes', '8  Palm Bags'], { w: 130 }), tc: panel(-250, 20, 'PaysWith', ['7 → c1', '7 → c2', '8 → c2'], { w: 130 }), ts: panel(-250, 150, 'Card', ['c1  Card A', 'c2  Card B'], { w: 130 }),
+        tw: panel(-270, -160, 'Account', ['7  Reef Shoes', '8  Palm Bags', '9  Dune Rugs', '12  Kite Toys', '… and many more'], { w: 130 }), tc: panel(-270, 15, 'PaysWith', ['7 → c1', '7 → c2', '8 → c2', '9 → c2', '12 → c1', '… and many more'], { w: 130 }), ts: panel(-270, 175, 'Card', ['c1  Card A', 'c2  Card B', 'c3  Card C', '… and many more'], { w: 130 }),
         g7: node(0, -110, 'Reef Shoes'), g8: node(0, 90, 'Palm Bags'), k1: node(230, -110, 'Card A'), k2: node(230, 90, 'Card B'),
         c1: edge('g7', 'k1', 'PAYS_WITH'), c2: edge('g7', 'k2', 'PAYS_WITH', { at: .4 }), c3: edge('g8', 'k2', 'PAYS_WITH'),
         sa: slab(-180, -70, 'Split A', { a: 270, b: 150 }), sb: slab(180, -70, 'Split B', { a: 270, b: 150 }), sc: slab(0, 120, 'Split C', { a: 270, b: 150 }),
@@ -159,6 +171,20 @@ INTERLEAVE IN Card;` },
         h1: edge('w7', 'x1', 'hop'), h2: edge('w7', 'x2', 'hop', { at: .55 }), 
         i1: node(50, 125, 'c2 ← 7'),
       },
+      around: `
+        k1: <Kite Toys, <Fern Lamps
+        k2: <Dune Rugs, <Moss Tea, <Kite Toys
+        g8: Card C
+        Kite Toys: Card D
+        Fern Lamps: Card E
+        Dune Rugs: Card C, Card F
+        Moss Tea: Card G
+        Card C: <Opal Rings
+        Card D: <Pine Desks
+        Card E: <Pine Desks, <Wren Books
+        Card F: <Lark Bikes
+        Card G: <Lark Bikes, <Cove Boats
+        Opal Rings: Card H`,
       steps: [
         { title: 'The graph is a view of tables', kind: 'Concept', add: 'tw tc ts g7 g8 k1 k2 c1 c2 c3', code: 'graph', focus: '1-4', state: 'tc:row0:row1:row2 c1:hot c2:hot c3:hot',
           body: `An ad account is flagged for fraud. Which cards does it pay with, and who else uses them? The accounts here are made up.\n\nSpanner Graph maps tables to a property graph. A row in \`Account\` is a node. A row in \`PaysWith\` is an edge, because its two keys name both ends.\n\nThere is no copy to keep in sync. SQL and graph queries read the same rows.` },
@@ -204,11 +230,24 @@ GROUP BY person, team` },
         app: node(-270, -120, 'Live app'), cos: node(0, -120, 'Cosmos Gremlin', { badge: 'serving' }), 
         lake: node(-270, 80, 'OneLake', { badge: 'tables' }), fab: node(0, 80, 'Fabric graph', { badge: 'analysis' }), an: node(270, 10, 'Analyst'), ag: node(270, 150, 'Data Agent', { badge: 'preview' }),
         ac: edge('app', 'cos', 'traverse'), lf: edge('lake', 'fab', 'ingest'), fa: edge('fab', 'an', 'GQL'), fg: edge('fab', 'ag', 'NL to GQL'),
-        tab: panel(-240, 60, 'report_readers', ['Analyst 14', 'Analyst 27', 'Analyst 33'], { w: 150 }),
+        tab: panel(-240, 60, 'report_readers', ['Analyst 14', 'Analyst 27', 'Analyst 33', 'Analyst 41', 'Analyst 52', '… and many more'], { w: 150 }),
         ana: node(-20, -90, 'Analyst 14'), ben: node(-20, 60, 'Analyst 27'), caz: node(-20, 190, 'Analyst 33'), pay: node(250, 60, 'report readers'),
         m1: edge('ana', 'pay', 'MEMBER_OF'), m2: edge('ben', 'pay', 'MEMBER_OF'), m3: edge('caz', 'pay', 'MEMBER_OF'), left: edge('ben', 'pay', 'LEFT_GROUP', { bend: 44, at: .3 }),
         ont: node(0, -130, 'Ontology', { badge: 'preview' }), sem: node(-270, -130, 'Power BI model'), so: edge('sem', 'ont', 'generate'), ol: edge('ont', 'lake', 'binds to', { dash: true }), of: edge('ont', 'fab', 'may run on', { dash: true }),
       },
+      around: `
+        pay: <Analyst 41, <Analyst 52, <Analyst 60, customer-reports, trade-summaries
+        ana: finance staff
+        ben: contractors
+        caz: finance staff
+        finance staff: <Analyst 41, <Manager 3, ledger-export
+        contractors: <Analyst 71, wiki-pages
+        Analyst 52: risk team
+        risk team: <Manager 8, risk-scores
+        Analyst 60: risk team
+        Manager 3: payroll admins
+        payroll admins: payroll-table, <Manager 5
+        Analyst 71: test group`,
       steps: [
         { title: 'Two products, two jobs', kind: 'Concept', add: 'app cos lake fab an ac lf fa', code: 'gql', focus: '1-2', state: 'cos:active fab:active',
           body: `An auditor asks who can still open the customer reports. You run on Azure, so you look at Microsoft's two managed property graphs. **Cosmos DB for Apache Gremlin** serves small traversals inside an app. **Graph in Microsoft Fabric**, generally available since June 2026, analyzes data that already sits in OneLake, Fabric's shared storage.\n\nThey share no query language and no storage.` },
@@ -220,7 +259,7 @@ GROUP BY person, team` },
           body: `You map tables to node and edge types. Saving the model loads the rows into a read-optimized graph. People query it with GQL, and a Data Agent can turn questions into GQL.\n\nChanging the model reloads the whole graph in most cases. Microsoft says large graphs can take hours. Responses over 64 MB are cut, with a warning and no way to page on.` },
         { title: 'The revoked user who stays', kind: 'Avoid', drop: 'lake fab an ag', add: 'tab ana ben caz pay m1 m2 m3', code: 'gql', focus: '1-2', state: 'tab:row1 ben:active m2:hot pay:active', run: 'ben pay',
           tags: [['tab', '27: row deleted', { dy: -34, tone: 'quiet' }], ['pay', 'edge remains', { dy: -62, tone: 'bad' }]],
-          body: `Analyst 27 leaves the company, and the row is deleted. Incremental updates in Fabric graph are **additive only**: they ignore changed and deleted rows.\n\nThe graph still shows Analyst 27 with access to customer reports. That is a wrong answer with no error. The auditor cannot tell this stale edge from access that was really left open.` },
+          body: `Analyst 27 leaves the company, and the row is deleted. (Example names.) Incremental updates in Fabric graph are **additive only**: they ignore changed and deleted rows.\n\nThe graph still shows Analyst 27 with access to customer reports. That is a wrong answer with no error. The auditor cannot tell this stale edge from access that was really left open.` },
         { title: 'Record the removal as a fact', kind: 'Prefer', add: 'left', code: 'gone', focus: '2,5', state: 'ben:out m2:out left:hot ana:active caz:active pay:active',
           tags: [['pay', 'left_at is set', { dy: -62, tone: 'good' }]],
           body: `Append a \`LEFT_GROUP\` row and never delete. Additions do flow through, and the query returns both times. Or reload the full graph on a schedule you have tested.\n\nEither way, keep live access decisions in the system that owns them.` },
@@ -250,18 +289,35 @@ g.V(['cycling', 'bikeclub'])
  .values('name')` },
       },
       scene: {
-        p1: slab(-190, -100, 'Partition 1', { a: 235, b: 150 }), p2: slab(190, -100, 'Partition 2', { a: 235, b: 150 }), p3: slab(0, 110, 'Partition 3', { a: 235, b: 150 }),
-        ph: slab(-110, -40, 'Partition 1: country = US', { a: 370, b: 225 }), pi: slab(255, -110, 'Partition 2', { a: 130, b: 110 }), pj: slab(200, 120, 'Partition 3', { a: 130, b: 110 }),
-        a: node(-245, -130, 'rider'), b: node(-125, -75, 'bikeclub'), c: node(135, -130, 'citynews'), d: node(255, -75, 'mayor'), e: node(-60, 80, 'bakery'), f: node(60, 135, 'cook'),
+        p1: slab(-190, -100, 'Partition 1', { a: 250, b: 160 }), p2: slab(190, -100, 'Partition 2', { a: 250, b: 160 }), p3: slab(0, 110, 'Partition 3', { a: 250, b: 160 }),
+        ph: slab(-110, -40, 'Partition 1: country = US', { a: 380, b: 240 }), pi: slab(255, -110, 'Partition 2', { a: 130, b: 110 }), pj: slab(200, 120, 'Partition 3', { a: 130, b: 110 }),
+        a: node(-245, -130, 'rider', { r: 30, fs: 11 }), b: node(-125, -75, 'bikeclub', { r: 30, fs: 11 }), c: node(135, -130, 'citynews', { r: 30, fs: 11 }), d: node(255, -75, 'mayor', { r: 30, fs: 11 }), e: node(-60, 80, 'bakery', { r: 30, fs: 11 }), f: node(60, 135, 'cook', { r: 30, fs: 11 }),
         ab: edge('a', 'b'), bc: edge('b', 'c', 'FOLLOWS'), cd: edge('c', 'd'), eb: edge('e', 'b', 'FOLLOWS'), bq: edge('b', 'c'), eq: edge('e', 'b'), ef: edge('e', 'f'), be: edge('b', 'e', 'FOLLOWED_BY', { bend: -50 }),
       },
+      around: `
+        @p1: bmx, trail, gear
+        @p2: metro, park, hall
+        @p3: tea, bread, wok
+        @ph: bmx#2, trail#2, gear#2, metro#2, park#2, hall#2, tea#2, bread#2, wok#2
+        a: <bmx, trail
+        b: <gear
+        c: metro, <park
+        d: hall
+        e: <tea, bread
+        f: <wok
+        a: <bmx#2, trail#2
+        b: <gear#2
+        c: metro#2, <park#2
+        d: hall#2
+        e: <tea#2, bread#2
+        f: <wok#2`,
       steps: [
         { title: 'A graph cut into pieces', kind: 'Concept', add: 'p1 p2 p3 a b c d e f ab bc cd eb ef', code: 'out', focus: '1', state: 'bc:hot eb:hot',
           tags: [['bc', 'cut edge', { dy: -40, tone: 'accent' }]],
-          body: `Six made-up accounts follow each other. Billions of follows do not fit on one machine, so a sharded store splits them by a **partition key**. Tables split cleanly. A graph does not, because some edges always link two partitions.\n\nThose are **cut edges**. Each one turns a hop into a network call. The fewer you cross, the better.` },
+          body: `These made-up accounts follow each other. Billions of follows do not fit on one machine, so a sharded store splits them by a **partition key**. Tables split cleanly. A graph does not, because some edges always link two partitions.\n\nThose are **cut edges**. Each one turns a hop into a network call. The fewer you cross, the better.` },
         { title: 'Edges live with their source', kind: 'Mechanism', code: 'out', focus: '1-2', state: 'b:found c:active bc:hot a:out d:out e:out f:out ab:out cd:out eb:out ef:out', run: 'b c',
           body: `Cosmos DB for Gremlin stores each edge beside its source node, with the target's id and partition key. So \`out()\` knows exactly where to go next.\n\nPass the partition key with the id when you pick the start node. Otherwise the first step already asks every partition.` },
-        { title: 'Going backwards asks everyone', kind: 'Avoid', code: 'inn', focus: '2', state: 'b:found p1:active p2:active p3:active a:active ab:hot e:active eb:hot',
+        { title: 'Going backwards asks everyone', kind: 'Avoid', near: 'gear', code: 'inn', focus: '2', state: 'b:found p1:active p2:active p3:active a:active ab:hot e:active eb:hot',
           tags: [['c', 'any followers?', { dy: -58, tone: 'bad' }], ['f', 'any followers?', { dx: 60, dy: 84, tone: 'bad' }]],
           body: `"Who follows \`bikeclub\`?" uses \`in()\`. The node does not know its incoming edges, so the query goes to **every** partition. This is **fan-out**.\n\nIt works in test with one partition. It gets slower and dearer each time the data grows and splits.` },
         { title: 'Store the edge both ways', kind: 'Prefer', add: 'be', code: 'rev', focus: '2', state: 'b:found e:active be:hot a:out c:out d:out f:out', run: 'b e',
@@ -270,7 +326,7 @@ g.V(['cycling', 'bikeclub'])
         { title: 'One key takes all the load', kind: 'Avoid', drop: 'be bc eb p1 p2 p3', add: 'ph pi pj bq eq', move: { a: [-259, -63], b: [-160, -110], c: [-60, -63], d: [39, -17], e: [-160, -17], f: [-60, 30] }, code: 'out', focus: '1', state: 'ph:active a:active b:active c:active d:active e:active f:active pi:out pj:out',
           tags: [['c', 'all traffic here', { dx: 60, dy: -66, tone: 'bad' }], ['pj', 'idle', { dy: 0, tone: 'quiet' }]],
           body: `Partition by \`country\`, and suppose most users are in one. Hops are local, but one partition takes all the traffic. That is a **hot partition**: you are throttled while others sit idle.\n\nCosmos DB also caps one key value at 20 GB, and you cannot change the key in place. Hierarchical keys, the usual way out, exist only in the NoSQL API.` },
-        { title: 'Random keys cut everything', kind: 'Avoid', drop: 'ph pi pj', add: 'p1 p2 p3', move: { a: [-245, -130], c: [-125, -75], b: [135, -130], e: [255, -75], d: [-60, 80], f: [60, 135] }, code: 'out', focus: '1', state: 'ab:hot bq:hot cd:hot eq:hot ef:hot', run: 'a b c d',
+        { title: 'Random keys cut everything', kind: 'Avoid', alone: true, drop: 'ph pi pj', add: 'p1 p2 p3', move: { a: [-245, -130], c: [-125, -75], b: [135, -130], e: [255, -75], d: [-60, 80], f: [60, 135] }, code: 'out', focus: '1', state: 'ab:hot bq:hot cd:hot eq:hot ef:hot', run: 'a b c d',
           tags: [['b', 'every hop travels', { dy: -58, tone: 'bad' }]],
           body: `Partition by a random id and the load is perfectly even. But neighbours no longer sit together. The path from \`rider\` to \`mayor\` crosses the network three times.\n\nEven load and local hops pull against each other. You are looking for a balance.` },
         { title: 'Cut between communities', kind: 'Prefer', move: { a: [-245, -130], b: [-125, -75], c: [135, -130], d: [255, -75], e: [-60, 80], f: [60, 135] }, code: 'out', focus: '1', state: 'a:active b:active ab:hot c:active d:active cd:hot e:active f:active ef:hot', run: 'a b',
@@ -387,6 +443,17 @@ GRANT READ {id, name, tier} ON GRAPH ops
         wr: node(-240, -130, 'Pipeline', { badge: 'write' }), us: node(-240, 20, 'Dashboards', { badge: 'read' }), ag: node(-240, 165, 'LLM agent', { badge: 'read, short' }), g: node(20, 10, 'Graph'), bk: node(230, -110, 'Snapshot'), ng: node(230, 130, 'New cluster'),
         w1: edge('wr', 'g'), w2: edge('us', 'g'), w3: edge('ag', 'g'), gb: edge('g', 'bk', 'backup'), bn: edge('bk', 'ng', 'restore'),
       },
+      around: `
+        s: disk-12, <backup job
+        a: <load balancer, pod web-1, pod web-2
+        b: pod git-1, repo volume
+        c: <on-call rota, runbook 9, <engineer 12
+        d: <host-03, <host-07, <host-11, dns zone
+        e: engineer 12, change 881, runbook 9
+        f: object store, mail relay, dns zone, office wifi, vpn
+        host-03: <pod web-1, <disk-12
+        host-07: <pod web-2, <pod git-1
+        host-11: <mail relay`,
       steps: [
         { title: 'Hops are fast in memory', kind: 'Memory', add: 'q mem disk n1 n2 n3 h0 h1 h2', code: 'conf', focus: '1-3', state: 'n1:found n2:found n3:active h0:hot h1:hot h2:hot', run: 'q n1 n2 n3',
           tags: [['n3', 'slow hop', { dx: 90, dy: -40, tone: 'accent' }]],
@@ -394,7 +461,7 @@ GRANT READ {id, name, tier} ON GRAPH ops
         { title: 'Read copies and bookmarks', kind: 'Consistency', drop: 'q mem disk n1 n2 n3', add: 'app pri sec aw ps ar', code: 'read', focus: '5-8', state: 'app:active pri:found sec:active ps:hot ar:hot', run: 'app pri sec',
           body: `Read replicas add throughput but can lag. Neo4j solves this with **bookmarks**, a token for your last write. A replica waits until it has caught up to that token.\n\nThe Python driver passes them for you between \`execute_query\` calls on one driver. Across services, you must pass them on yourself.`,
           note: ['Neptune', 'AWS tells you to send reads that need the latest write to the writer.'] },
-        { title: 'The query that never ends', kind: 'Avoid', drop: 'app pri sec', add: 's a b c d e f sa sb sc sd se df ef', code: 'bad', focus: '1', state: 's:active a:active b:active c:active d:active e:active f:active sa:hot sb:hot sc:hot sd:hot se:hot df:hot ef:hot', run: 's d f',
+        { title: 'The query that never ends', near: 's a b c d e f', kind: 'Avoid', drop: 'app pri sec', add: 's a b c d e f sa sb sc sd se df ef', code: 'bad', focus: '1', state: 's:active a:active b:active c:active d:active e:active f:active sa:hot sb:hot sc:hot sd:hot se:hot df:hot ef:hot', run: 's d f',
           tags: [['f', 'the whole graph', { dy: -56, tone: 'bad' }]],
           body: `No edge type, no direction, no depth limit. The path leaves \`postgres\`, reaches \`region\`, and from there everything. The number of paths grows with every hop.\n\nOne analyst, or one LLM-written query, can take the memory that the on-call engineer needs during the outage.` },
         { title: 'Three layers of limits', kind: 'Prefer', code: 'good', focus: '2,4', state: 's:found a:active b:active sa:hot sb:hot c:out d:out e:out f:out sc:out sd:out se:out df:out ef:out', run: 's a',

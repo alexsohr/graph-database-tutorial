@@ -39,6 +39,18 @@ ORDER BY t.title` },
         hy: slab(170, -120, 'Hybrid search', { a: 150, b: 110 }), gr: slab(170, 70, 'Graph retrieval', { a: 150, b: 110 }),
         w1: edge('r1', 'hy'), w2: edge('r2', 'gr'), w3: edge('r3', 'gr'),
       },
+      around: `
+        co: <customer 88, import page, release 5.2
+        le: release 5.2, sync worker, <customer 91
+        db: release 5.3, orders table
+        te: <slow export, <missing rows, <engineer 7
+        lost: <customer 88, mobile app, release 5.1
+        slow export: <customer 91, report page
+        missing rows: orders table, <customer 95
+        mobile app: <blank screen
+        blank screen: App team, <customer 97
+        App team: <push delay, <engineer 12
+        push delay: <customer 95`,
       steps: [
         { title: 'Lookups work well', kind: 'Vector RAG', add: 'q1 c1 c2 c3 c4 s1', state: 'q1:active c1:row0 c2:out c3:out c4:out s1:hot',
           tags: [['c1', 'top hit', { dx: 0, dy: -30, tone: 'good' }]],
@@ -47,8 +59,8 @@ ORDER BY t.title` },
           tags: [['c4', 'never mentions CSV', { dx: -210, dy: 28, tone: 'bad' }]],
           body: 'The upload keeps failing, so the agent needs the team that owns the cause. That answer is spread over chunks 31, 77 and 92. Chunk 92 names the owner, but it shares no words or topic with the question, so it ranks low.\n\nThe model sees one link of a three-link chain. It may guess a team, and the customer waits while the ticket bounces.' },
         { title: 'Edges join the chunks', kind: 'Graph', code: 'hop', focus: '1-3', drop: 'c1 s2', add: 'co le db te e1 e2 e3', move: { c2: [-200, 165], c3: [0, 165], c4: [200, 165] }, run: 'co le db te', state: 'te:found e1:hot e2:hot e3:hot',
-          body: 'A **knowledge graph** stores entities as nodes and facts about them as typed edges. Each chunk contributed one edge. The ticket named in two chunks is the joint between them.\n\nRetrieval starts at `CSV error` and follows edges to the owner. Similarity is needed only to find the start.' },
-        { title: 'Global: top k is a keyhole', kind: 'Failure', drop: 'q2 c2 c3 c4 co le db te', add: 'q3 corpus p1 p2 p3 p4', state: 'q3:active p2:found p1:out p3:out p4:out',
+          body: 'A **knowledge graph** stores entities as nodes and facts about them as typed edges. Each chunk contributed one edge. The ticket named in two chunks is the joint between them.\n\nRetrieval starts at `CSV error` and follows edges to the owner. Similarity is needed only to find the start. The faded customers, releases and other tickets are never read.' },
+        { title: 'Global: top k is a keyhole', alone: true, kind: 'Failure', drop: 'q2 c2 c3 c4 co le db te', add: 'q3 corpus p1 p2 p3 p4', state: 'q3:active p2:found p1:out p3:out p4:out',
           tags: [['p2', 'k chunks out of 400 tickets', { dx: 40, dy: -62, tone: 'bad' }]],
           body: 'The support manager asks, "What themes recur in our tickets?" It has no matching passage. The answer is a property of the whole set.\n\nTop k returns the few chunks that happen to use the word "theme". Raising k helps a little, then fills the context window. This question needs summaries built over the corpus, covered later in this chapter.' },
         { title: 'Negatives and counts', kind: 'Failure', code: 'neg', focus: '2', drop: 'q3 corpus p1 p2 p3 p4', add: 'q4 co le db te lost e1 e2 e3', state: 'q4:active lost:found co:found le:found',
@@ -162,23 +174,38 @@ DELETE r` },
         r1: edge('m1', 'e1', 'REFERS_TO'), r2: edge('m2', 'e1', 'REFERS_TO'), r3: edge('m3', 'e2', 'REFERS_TO'), df: edge('e1', 'e2', 'DIFFERENT_FROM', { dash: true }),
         rec: panel(240, 30, 'evidence, run 42', ['rule: same passport', 'score: 0.97', 'previousId: person 7'], { w: 186 }),
       },
+      around: `
+        a: 4 Hill Road, North branch, phone 0142
+        b: 4 Hill Road, passport 71, phone 0142
+        c: 9 Mill Lane, North branch, passport 38
+        d: 22 Bay Street, phone 0177, East branch
+        e: 22 Bay Street, passport 54
+        one: 4 Hill Road, 9 Mill Lane, North branch, passport 71, passport 38
+        4 Hill Road: <Nora Field
+        9 Mill Lane: <Tom Archer
+        North branch: <Tom Archer, <Iris Cole
+        Nora Field: account 21
+        Tom Archer: loan 30
+        Iris Cole: account 34, 7 Elm Court
+        East branch: <Omar Reed
+        Omar Reed: account 40, phone 0188`,
       steps: [
         { title: 'One person, two nodes', kind: 'Problem', add: 'a b c d e k1 k2 ka kb', state: 'a:active b:active',
           body: 'A bank must find everything held by a person on a watch list. One file says "Luis Marsh", another says "MARSH, Luis", and the import made two nodes. (All names here are made up.)\n\nThe compliance officer asks for this person\'s holdings and gets half of them. Nothing errors. **Entity resolution** decides which nodes are the same real-world thing.' },
-        { title: 'Block: limit the pairs', kind: 'Step 1', drop: 'k1 k2', add: 'bl1 bl2', move: { a: [-260, -40], b: [-110, -100], c: [-100, 15], d: [205, 45], e: [325, 55] }, state: 'a:active b:active c:active d:out e:out',
+        { title: 'Block: limit the pairs', alone: true, kind: 'Step 1', drop: 'k1 k2', add: 'bl1 bl2', move: { a: [-260, -40], b: [-110, -100], c: [-100, 15], d: [205, 45], e: [325, 55] }, state: 'a:active b:active c:active d:out e:out',
           tags: [['b', 'compare only inside a block', { dx: 150, dy: -40, tone: 'accent' }]],
           body: 'Comparing every pair grows with the square of the node count: a million records make about 500 billion pairs.\n\n**Blocking** compares only records that share something cheap, such as a name token or a birth year. Use several strict keys. A pair that shares no block is never compared, so blocking sets your recall ceiling.' },
-        { title: 'Match: score the evidence', kind: 'Step 2', drop: 'bl1 bl2 d e', add: 'ab ac ev ev2', move: { a: [-250, -110], b: [-60, -160], c: [-200, 60] }, state: 'ab:hot ac:out ev:row1 ev2:row1',
+        { title: 'Match: score the evidence', alone: true, kind: 'Step 2', drop: 'bl1 bl2 d e', add: 'ab ac ev ev2', move: { a: [-250, -110], b: [-60, -160], c: [-200, 60] }, state: 'ab:hot ac:out ev:row1 ev2:row1',
           body: '**Matching** scores each pair. Names and embeddings suggest candidates; identifiers and shared neighbours decide.\n\nLuis T Marsh looks similar, but the birth date differs. This is an ordinary customer. TransUnion did not make this check. Treat a conflict like that as a veto, whatever the name score. An LLM can judge the unclear middle, given the evidence and an "unsure" option.' },
-        { title: 'Cluster: beware of chains', kind: 'Step 3', drop: 'ev ev2', add: 'bc', move: { a: [-240, -60], b: [30, -140], c: [80, 100] }, state: 'ab:hot ac:hot bc:out c:found',
+        { title: 'Cluster: beware of chains', alone: true, kind: 'Step 3', drop: 'ev ev2', add: 'bc', move: { a: [-240, -60], b: [30, -140], c: [80, 100] }, state: 'ab:hot ac:hot bc:out c:found',
           tags: [['c', 'joined through one weak link', { dx: 80, dy: 92, tone: 'bad' }]],
           body: '**Clustering** turns pairs into groups. The simple method takes connected components: if A matches B and A matches C, all three are one.\n\nSo one weak pair can join two large groups. Here 0.71 pulls the ordinary customer in although B and C disagree. Review clusters that are unusually large or that contain a low-scoring pair.' },
-        { title: 'Avoid destructive merges', kind: 'Avoid', code: 'merge', focus: '2-3', drop: 'a b c', add: 'one k3 k4 bad1 bad2', state: 'one:found bad2:hot',
+        { title: 'Avoid destructive merges', near: 'one', kind: 'Avoid', code: 'merge', focus: '2-3', drop: 'a b c', add: 'one k3 k4 bad1 bad2', state: 'one:found bad2:hot',
           tags: [['k4', 'belongs to the other Luis', { dx: 20, dy: 108, tone: 'bad' }]],
-          body: 'Merging on a cleaned-up name collapses two people. The customer\'s loan now sits under a listed person, and the bank may refuse the customer credit.\n\nA duplicate loses some recall. A false merge creates **wrong facts**, and after the merge you cannot tell which edge came from which person.' },
-        { title: 'Prefer reversible merges', kind: 'Prefer', code: 'rev', focus: '4-7', drop: 'one k3 k4', add: 'm1 m2 m3 e1 e2 r1 r2 r3 df rec', state: 'r2:hot rec:row0:row2 e1:active',
+          body: 'Merging on a cleaned-up name collapses two people. One node now has two passports and two addresses. The customer\'s loan now sits under a listed person, and the bank may refuse the customer credit.\n\nA duplicate loses some recall. A false merge creates **wrong facts**, and after the merge you cannot tell which edge came from which person.' },
+        { title: 'Prefer reversible merges', alone: true, kind: 'Prefer', code: 'rev', focus: '4-7', drop: 'one k3 k4', add: 'm1 m2 m3 e1 e2 r1 r2 r3 df rec', state: 'r2:hot rec:row0:row2 e1:active',
           body: 'Keep each extracted **mention** as its own node, and attach source facts to it. A mention points at the person it currently resolves to, with rule, score and run id.\n\nUndoing a run means re-pointing mentions. `DIFFERENT_FROM` stops a rejected pair from being proposed again. The price is one more hop in every query.' },
-        { title: 'Set two thresholds', kind: 'Rule of thumb', code: 'undo', drop: 'rec', state: 'e1:active e2:active r1:hot r2:hot r3:hot',
+        { title: 'Set two thresholds', alone: true, kind: 'Rule of thumb', code: 'undo', drop: 'rec', state: 'e1:active e2:active r1:hot r2:hot r3:hot',
           tags: [['e2', 'kept apart', { dx: 130, dy: -10, tone: 'good' }]],
           body: 'Merge automatically above a high bar, ignore below a low one, and queue the band between for review.\n\nLabel a few hundred pairs, mostly from the unclear band, and measure precision on merges separately from recall. Rerun that set whenever a rule changes.',
           facts: { title: 'What each error costs', rows: [['Missed match', 'answers are incomplete', 'link later'], ['False merge', 'answers are wrong', 'undo fast', true], ['Unsure', 'add SAME_AS with a score', 'review']], note: 'Pick thresholds from your own labelled pairs. Scores do not transfer between datasets.' } },
@@ -234,6 +261,19 @@ hits = router.search(query_text=question)` },
         t1: panel(110, -160, 'search_passages', ['explain, quote, look up'], { w: 190 }), t2: panel(170, -20, 'expand_entity', ['neighbours of a known id'], { w: 190 }), t3: panel(110, 120, 'query_graph', ['count, list, what is missing'], { w: 200 }),
         a1: edge('ag', 't1'), a2: edge('ag', 't2'), a3: edge('ag', 't3'),
       },
+      around: `
+        c1: payout guide, <chunk 30
+        c2: access policy, <chunk 57
+        led: <checkout, <refunds, payout guide
+        odb: <refunds, <invoicing, <access policy
+        sto: <key-store, <sign-in, <access policy
+        hub: <checkout, <refunds, <invoicing, <sign-in, <search, <catalog, <mailer, <shipping, <reports, <coupons
+        search: Web team
+        catalog: Web team
+        mailer: Growth team
+        coupons: Growth team
+        shipping: Delivery team
+        reports: Delivery team`,
       steps: [
         { title: 'Vector only: the baseline', kind: 'Baseline', add: 'q idx c1 c2 i1 qi', run: 'q idx c1', state: 'c1:active c2:out',
           body: 'An engineer needs access to the data behind payout-api and asks which team owns it. Vector search returns chunk 31, which describes the service but not that team. The engineer asks the wrong people. (Service names are illustrative.)\n\nEvery pattern below answers two questions: how do I **enter** the graph, and how far do I **walk** once inside?' },
@@ -242,8 +282,8 @@ hits = router.search(query_text=question)` },
         { title: 'Enter through two indexes', kind: 'Hybrid', code: 'hyb', focus: '2-3', add: 'ft c2 i2', state: 'c2:found i2:hot',
           tags: [['c2', 'exact match on SEC-4012', { dx: 70, dy: 100, tone: 'good' }]],
           body: 'Embeddings are weak on policy ids, error codes and service names, which is how engineers ask. A **full-text** index matches the exact token. Uber added BM25 keyword search for its assistant.\n\nRun both and merge the ranked lists. A wrong entry point spoils everything after it, so improving entry often beats a deeper traversal.' },
-        { title: 'Avoid open expansion', kind: 'Avoid', add: 'hub h1 h2 h3 h4', state: 'hub:found h1:hot h2:hot h3:hot h4:hot',
-          tags: [['hub', 'linked to every service', { dx: 0, dy: 95, tone: 'bad' }]],
+        { title: 'Avoid open expansion', near: 'hub', kind: 'Avoid', add: 'hub h1 h2 h3 h4', state: 'hub:found h1:hot h2:hot h3:hot h4:hot',
+          tags: [['hub', 'most services link here', { dx: 0, dy: 95, tone: 'bad' }]],
           body: '"Fetch everything within three hops" works in a demo. In production, most services depend on `logging`. Two hops through that hub reach the whole estate, and the prompt fills with irrelevant facts.\n\nName the edge types, cap the hops and rows, and skip high-degree nodes unless the question names them.' },
         { title: 'Text to query', kind: 'Pattern', drop: 'q idx ft c1 c2 led odb sto hub', add: 'q2 llm cy ql lc db cd', run: 'q2 llm cy db', state: 'cy:row0:row1:row2:row3',
           move: { llm: [-230, 10] },
@@ -378,12 +418,27 @@ def global_search(question, reports):
         l1: slab(170, -140, 'Entities and edges', { a: 150, b: 90, h: 22 }), l2: slab(170, 0, 'Community reports', { a: 150, b: 90, h: 22 }), l3: slab(170, 140, 'Text units', { a: 150, b: 90, h: 22 }),
         y1: edge('lq', 'l1'), y2: edge('gq', 'l2'), y3: edge('dq', 'l2'), y4: edge('dq', 'l1', '', { bend: 20 }), y5: edge('bq', 'l3'), y6: edge('lq', 'l3', '', { dash: true, bend: -20 }),
       },
+      around: `
+        a: health records
+        health records: <hospitals, <insurers, gene tests
+        hospitals: insurers, gene tests
+        c: data centres
+        data centres: power grid, chip supply, cooling
+        power grid: cooling, chip supply
+        e: school budgets
+        school budgets: <city councils, <teacher unions
+        city councils: <teacher unions, bus routes
+        bus routes: <school budgets
+        b: ad trackers
+        ad trackers: <news sites, <paywalls
+        news sites: paywalls, newsletters
+        newsletters: paywalls`,
       steps: [
         { title: 'Extract entities from text', kind: 'Index', code: 'cli', focus: '1-2', add: 't1 t2 t3 a b c d e x1 x2 x3', state: 'x1:hot x2:hot x3:hot',
           body: 'A journalist asks, "what themes recur across these episodes?" Plain RAG would quote a few passages and miss the rest. Microsoft GraphRAG prepares summaries **before** anyone asks. (The transcript lines here are illustrative.)\n\nIt cuts documents into text units and has an LLM list the entities and relationships in each, with short descriptions. Repeated finds are merged and their descriptions summarised.' },
         { title: 'Find the communities', kind: 'Index', drop: 't1 t2 t3', add: 's1 s2 ab ac bc de cd', state: 'ab:hot ac:hot bc:hot de:hot cd:out a:active b:active c:active',
-          body: 'A **community** is a group of nodes with more links to each other than to the rest. The Leiden algorithm finds them, then splits each into smaller ones, which gives a hierarchy.\n\nHere privacy law and start-ups form one group, and AI in schools another. Nobody defined those topics in advance.' },
-        { title: 'Write a report for each', kind: 'Index', add: 'rA rB ra rb', move: { rA: [-270, -110], rB: [-270, 90], s1: [165, -110], a: [70, -113], b: [215, -168], c: [210, -53], s2: [165, 95], d: [100, 95], e: [235, 95] }, state: 'rA:row0:row1 rB:row0:row1 ra:hot rb:hot',
+          body: 'A **community** is a group of nodes with more links to each other than to the rest. The Leiden algorithm finds them, then splits each into smaller ones, which gives a hierarchy.\n\nHere privacy law and start-ups form one group, and AI in schools another. The small discs fall into other groups, such as hospitals and health records. Nobody defined those topics in advance.' },
+        { title: 'Write a report for each', alone: true, kind: 'Index', add: 'rA rB ra rb', move: { rA: [-270, -110], rB: [-270, 90], s1: [165, -110], a: [70, -113], b: [215, -168], c: [210, -53], s2: [165, 95], d: [100, 95], e: [235, 95] }, state: 'rA:row0:row1 rB:row0:row1 ra:hot rb:hot',
           body: 'An LLM writes a report per community, at every level of the hierarchy. High levels are broad, low levels are detailed.\n\nThe reports are the real product of the index. They are also LLM output: a wrong merge or a missed entity is now written up in fluent prose, and the journalist may print it. Sample them, and keep the links back to text units.' },
         { title: 'Global: map, then reduce', kind: 'Query', code: 'map', focus: '4-7', drop: 's1 s2 a b c d e', add: 'q mA mB rd an q1 q2 m1 m2 n1 n2 o', move: { rA: [-250, -130], rB: [-250, 130] }, run: 'rA mA rd an', state: 'an:row0:row1 n1:hot n2:hot',
           body: '**Global search** sends batches of reports to the model. Each batch returns points with a helpfulness score. The best points go into one final prompt.\n\nEvery report at the chosen level is read for every question. That gives whole-corpus coverage, and it is why the method is slow and expensive.' },
@@ -482,17 +537,29 @@ RETURN p.name, f.valid_at, f.invalid_at` },
         com: slab(60, -40, 'community: payments', { a: 330, b: 250, h: 20 }), sum: panel(-240, -170, 'Community summary', ['Checkout and its owners'], { w: 200 }), cs: edge('com', 'sum'),
         ret: node(-240, 30, 'retrieve'), ctx: panel(-220, 160, 'Context for the model', ['Ravi leads (since 1 Sep)', 'Dana led (until 1 Sep)'], { w: 200 }), rc: edge('ret', 'ctx'), rk: edge('ret', 'chk', 'text + hops', { bend: 14 }),
       },
+      around: `
+        ep1: on-call channel, Sam
+        ep2: on-call channel, Sam
+        on-call channel: <episode 3, <episode 4, <episode 5
+        dana: search-api, <episode 3
+        ravi: cart-api, Berlin office, <episode 5
+        chk: cart-api, payments-db, <incident 311, checkout runbook
+        search-api: search-index, <incident 305
+        payments-db: <incident 298, <billing-api
+        incident 311: engineer 12
+        billing-api: <Mei, <episode 6
+        Mei: <episode 6`,
       steps: [
         { title: 'Avoid a pile of snippets', kind: 'Avoid', add: 'q mem s1 s2 h1 h2', state: 's1:row0 s2:row0 h1:hot h2:hot',
           tags: [['s2', 'which one is true now?', { dx: 60, dy: -50, tone: 'bad' }]],
           body: 'Checkout is failing at night, and an operations agent must page its lead. It remembers chats as embedded snippets. In March, Dana led checkout. In September, Ravi took over. (An invented team.)\n\nBoth snippets match the question equally well. Similarity says nothing about time or contradiction, so the agent may page Dana while checkout stays down.' },
-        { title: 'Keep raw episodes', kind: 'Episodic', drop: 'q mem', add: 'ep1 ep2 se1 se2', move: { s1: [-240, -70], s2: [0, -20] }, state: 'ep1:active ep2:active',
+        { title: 'Keep raw episodes', alone: true, kind: 'Episodic', drop: 'q mem', add: 'ep1 ep2 se1 se2', move: { s1: [-240, -70], s2: [0, -20] }, state: 'ep1:active ep2:active',
           body: 'Zep, and its open-source engine Graphiti, build memory in three layers. The first is **episodic**: every message or event, stored unchanged with its timestamp.\n\nEpisodes are the evidence. If extraction improves, you can derive the other layers again. If you store only extracted facts, mistakes are permanent, and an overwritten fact is lost.' },
         { title: 'Derive facts as edges', kind: 'Semantic', code: 'add', focus: '3,6', drop: 's1 s2', add: 'dana chk l1 m1', state: 'l1:new m1:hot ep2:out',
           body: 'The **semantic** layer holds entities and the facts between them. An LLM extracts them from each episode, matches them to entities already known, and links them to their source.\n\nThe episode\'s reference time matters. It lets "last Tuesday" in a message become a real date on the edge.' },
         { title: 'Prefer to close old facts', kind: 'Prefer', code: 'asof', focus: '1-6', add: 'ravi l2 m2 f1 f2', state: 'l1:out dana:ghost l2:hot ravi:found f1:row0 f2:row0:row1',
           body: 'September\'s message contradicts March\'s. The old edge is **invalidated**: it gets an end date and stays in the graph, instead of being overwritten.\n\nTwo clocks are kept, which is called **bi-temporal**: when a fact was true, and when the system learned it. Ravi took over on 1 September, but the agent knew only on the 12th. That explains a wrong page on the 5th.' },
-        { title: 'Group facts into communities', kind: 'Community', drop: 'ep1 ep2 f1 f2', add: 'com sum cs', move: { dana: [-70, -50], ravi: [70, 40], chk: [170, -60] }, state: 'sum:row0 l1:out',
+        { title: 'Group facts into communities', alone: true, kind: 'Community', drop: 'ep1 ep2 f1 f2', add: 'com sum cs', move: { dana: [-70, -50], ravi: [70, 40], chk: [170, -60] }, state: 'sum:row0 l1:out',
           body: 'The third layer clusters connected entities and summarises each cluster, for broad questions such as "what do I know about payments?".\n\nZep adds a new node to the community most of its neighbours belong to, which avoids a full recount. The groups drift over time, so its authors still advise a periodic refresh.' },
         { title: 'Read with search and hops', kind: 'Retrieve', code: 'asof', focus: '4-7', drop: 'com sum', add: 'ret ctx rc rk', move: { dana: [30, -150], ravi: [80, 90], chk: [240, -30] }, run: 'ret chk ravi', state: 'ctx:row0 ravi:found l1:out',
           body: 'Retrieval combines embeddings, keywords and a walk from recent entities, then prints facts **with their dates** so the model can tell current from past.\n\nIn Zep\'s own LongMemEval test, this used 1.6k context tokens against 115k for the full chat, with better accuracy overall. Questions about the assistant\'s own past replies got worse.' },
@@ -605,6 +672,17 @@ LIMIT 100` },
         p1: edge('s1', 's2', 'LINKED_TO'), p2: edge('s2', 's3', 'LINKED_TO'), p3: edge('s1', 's4', 'LINKED_TO'), pt: panel(260, -130, 'Returned path', ['card fails', 'bank outage', 'refund due'], { w: 130 }),
         pep: node(-90, -40, 'policy check'), up: edge('u', 'pep', 'token'), ga: slab(150, -110, 'Graph: tenant A', { a: 150, b: 110 }), gb: slab(150, 90, 'Graph: tenant B', { a: 150, b: 110 }), pa: edge('pep', 'ga', 'allowed'), pb: edge('pep', 'gb', 'refused', { dash: true }),
       },
+      around: `
+        s1: <customer 201, Payments team, card reader
+        s2: <customer 340, Banking team
+        s3: <customer 201, Refunds team, order 7718
+        s4: <customer 215, Payments team
+        Payments team: <chip fault, <engineer 4
+        Banking team: <late transfer, <engineer 9
+        Refunds team: <double charge, <engineer 6
+        chip fault: <customer 222, card reader
+        late transfer: <customer 341
+        double charge: <customer 215, order 7802`,
       steps: [
         { title: 'Avoid the shared admin login', kind: 'Avoid', add: 'u ag adm g ua aa ad', state: 'adm:found ad:hot', run: 'u ag adm g',
           tags: [['adm', 'everyone has full access', { dx: 0, dy: -46, tone: 'bad' }]],
@@ -619,7 +697,7 @@ LIMIT 100` },
           body: 'Expose named, parameterised queries with validated arguments. A free-form query tool lets the model attempt anything its role permits.\n\nBound every call. A variable-length match through a hub can occupy the database, so set a timeout, a hop limit, a row limit and a call budget. Log the user, tool, arguments and rows returned.' },
         { title: 'Avoid checking only the end', kind: 'Avoid', code: 'leak', focus: '3-4', drop: 'u ag tl lm g', add: 's1 s2 s3 s4 p1 p2 p3 pt', run: 's1 s2 s3', state: 's2:found p1:hot p2:hot pt:row1',
           tags: [['s2', 'tenant B, now visible', { dx: 0, dy: -76, tone: 'bad' }]],
-          body: 'Row filters do not carry over directly to paths. This query checks that the **last** node belongs to tenant A, then returns the whole path, including tenant B\'s ticket about a bank outage.\n\nEven without names, the path reveals that a hidden thing exists and connects the two. Counts and shortest paths leak in the same way.' },
+          body: 'Row filters do not carry over directly to paths. This query checks that the **last** node belongs to tenant A, then returns the whole path, including tenant B\'s ticket about a bank outage. (Made-up tickets.)\n\nEven without names, the path reveals that a hidden thing exists and connects the two. Counts and shortest paths leak in the same way.' },
         { title: 'Prefer checks on every hop', kind: 'Prefer', code: 'safe', focus: '2-4', drop: 'pt', run: 's1 s4', state: 's2:out s3:out p1:out p2:out p3:hot s4:active s1:active',
           tags: [['s4', 'reachable inside tenant A', { dx: 170, dy: 10, tone: 'good' }]],
           body: 'Put the condition inside the repeated pattern, so traversal stops at the first node the user may not see. Results become incomplete by design, so tell the user that some paths may be hidden.\n\nDatabase rules on properties can enforce this centrally. In Neo4j they add overhead, and a `DENY` rule does not apply when the property is missing. Grant narrowly instead.' },

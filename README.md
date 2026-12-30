@@ -8,7 +8,7 @@ It is written for software engineers, cloud architects and GenAI engineers who n
 
 **[Open the course](https://alexsohr.github.io/graph-database-tutorial/)**. Nothing to install.
 
-![A lesson on the Knight Capital loss, with an animated graph diagram, step explanation and query](docs/images/knight-capital-lesson.jpg)
+![The fraud rings lesson: one shared office IP links a crowd of innocent accounts to a ring, with the step explanation and query](docs/images/shared-ip-lesson.jpg)
 
 ## Run it locally
 
@@ -85,6 +85,7 @@ The app is plain JavaScript, SVG and CSS, built with Vite.
 src/
   course/         one file per chapter, plus cheatsheets and challenges
   scene.js        diagram engine
+  around.js       places the wider graph around a lesson's story
   main.js         routing, search and events
   render.js       HTML shared by the app and the built pages
   pages.js        home, practice, cheatsheet, challenge and progress pages
@@ -94,7 +95,7 @@ scripts/
   prerender.mjs   writes the page for each address
 ```
 
-To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Each lesson needs a `real` field: a documented case and its source. The data in the diagrams is illustrative. Each page needs a search title and description in `src/course/seo.js`, which also holds the site address: change `SITE` there to host the course somewhere else. Every push to `main` checks, builds and publishes the site.
+To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Each lesson needs a `real` field: a documented case and its source. The data in the diagrams is illustrative. An optional `around` field adds the wider graph as small discs, one line per hub (`hub: neighbour, <neighbour`, where `<` means the link points at the hub); see the top of `src/around.js`. Each page needs a search title and description in `src/course/seo.js`, which also holds the site address: change `SITE` there to host the course somewhere else. Every push to `main` checks, builds and publishes the site.
 
 ## Credits
 

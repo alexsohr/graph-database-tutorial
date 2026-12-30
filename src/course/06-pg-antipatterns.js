@@ -42,15 +42,26 @@ LIMIT 20` },
         ch: edge('checkout', 'hub', 'LIKED'), lh: edge('ledger', 'hub', 'LIKED'), wh: edge('web', 'hub', 'LIKED'), dh: edge('db', 'hub', 'LIKED'), bh: edge('batch', 'hub', 'LIKED'), fh: edge('fresh', 'hub', 'LIKED'),
         report: panel(235, 20, 'degree report', ['Post      412,000', 'Place       96,000', 'Hashtag   41,000', 'Group            38'], { w: 170 }),
       },
+      around: `
+        team: <User 14, <User 19, <User 27, <User 44, <User 52
+        hub: <User 44, <User 83, <User 85, <User 88, <User 90, <User 91, <User 94, <User 97, <User 99, <User 103, <User 108, <User 112
+        User 19: Beach post
+        User 27: Food club
+        User 85: Food club
+        User 90: Travel club
+        User 97: Travel club
+        User 103: Sunset post
+        User 112: Sunset post
+        Food club: <User 61`,
       steps: [
-        { title: 'It was fast in the test graph', kind: 'Symptom', add: 'checkout team ledger ct lt', code: 'good', focus: '2-4', run: 'checkout team ledger', state: 'checkout:found team:active ledger:active ct:hot lt:hot',
+        { title: 'It was fast in the test graph', kind: 'Symptom', add: 'checkout team ledger ct lt', code: 'good', focus: '2-4', run: 'checkout team ledger', near: 'team', state: 'checkout:found team:active ledger:active ct:hot lt:hot',
           body: `Take a photo app like Instagram, loaded into a graph. "Who shares a group with user 12?" suggests people to follow. In the test data it touches a handful of edges and returns at once.\n\nThen the real data is loaded, with celebrity posts in it. For some users the suggestions still appear. For others the page never finishes.` },
         { title: 'One node holds the edges', kind: 'Cause', add: 'hub web db batch ch lh wh dh bh', state: 'hub:found', tags: [['hub', 'degree 412,000', { dx: -125, dy: -60, tone: 'accent' }]],
-          body: `User 12 also liked one celebrity's post. That post has 412,000 likes, each one an edge. The number of edges on a node is its **degree**. A node whose degree is far above its peers is a **supernode**, or dense node.\n\nFame is one cause. Low-variety values are another: country, status, "unknown".`,
+          body: `User 12 also liked one celebrity's post. That post has 412,000 likes, each one an edge. The picture has room for a few. The number of edges on a node is its **degree**. A node whose degree is far above its peers is a **supernode**, or dense node.\n\nFame is one cause. Low-variety values are another: country, status, "unknown".`,
           facts: { title: 'Degree in this graph', rows: [['User 12', 'user', '2'], ['Photo club', 'group', '38'], ['Star post', 'post', '412,000', true]], note: 'Illustrative figures. No formal threshold exists.' } },
-        { title: 'One hop in, 412,000 out', kind: 'Avoid', code: 'bad', focus: '2-3', run: 'checkout hub db', state: 'checkout:active hub:found ch:hot lh:hot wh:hot dh:hot bh:hot', tags: [['hub', '412,000 edges opened', { dx: -125, dy: -60, tone: 'bad' }]],
+        { title: 'One hop in, 412,000 out', kind: 'Avoid', code: 'bad', focus: '2-3', run: 'checkout hub db', near: 'hub team', state: 'checkout:active hub:found ch:hot lh:hot wh:hot dh:hot bh:hot', tags: [['hub', '412,000 edges opened', { dx: -125, dy: -60, tone: 'bad' }]],
           body: `This pattern accepts any edge in any direction, so it walks into the post and out to every fan. User 12 waits for suggestions while the database reads strangers.\n\nThe cost of a traversal is the edges it touches. A filter on the far side does not help much: each edge has to be followed before its neighbour can be rejected.` },
-        { title: 'Keep the hub off the path', kind: 'Prefer', code: 'good', focus: '3-4', run: 'checkout team ledger', state: 'checkout:found team:active ledger:active ct:hot lt:hot hub:out web:out db:out batch:out ch:out lh:out wh:out dh:out bh:out', tags: [['team', 'degree 38', { dx: 120, dy: -30, tone: 'good' }]],
+        { title: 'Keep the hub off the path', kind: 'Prefer', code: 'good', focus: '3-4', run: 'checkout team ledger', near: 'team', state: 'checkout:found team:active ledger:active ct:hot lt:hot hub:out web:out db:out batch:out ch:out lh:out wh:out dh:out bh:out', tags: [['team', 'degree 38', { dx: 120, dy: -30, tone: 'good' }]],
           body: `Name the edge type and direction. The same question now goes through a group with 38 edges and never opens the post.\n\nThis repairs the query. If the business question really does pass **through** the hub, such as "what else did these fans like?", the model has to change.`,
           note: ['Limit', 'Types and directions cannot help when all the hub\'s edges share one type and direction.'] },
         { title: 'Writers meet there too', kind: 'Lock effects', code: 'write', focus: '3-4', add: 'fresh fh', state: 'fresh:active hub:found fh:new ch:out lh:out wh:out dh:out bh:out web:out db:out batch:out', tags: [['hub', 'every like lands here', { dx: 40, dy: 118, tone: 'bad' }]],
@@ -94,9 +105,21 @@ ORDER BY edges DESC` },
         dl: edge('checkout', 'ledger', 'DEPENDS_ON'), df: edge('checkout', 'fx', 'DEPENDS_ON'), dt: edge('checkout', 'team', 'OWNED_BY'), dr: edge('checkout', 'region', 'RUNS_IN'), db: edge('checkout', 'run', 'DOCUMENTED_IN'),
         kinds: panel(-215, -175, 'r.kind', ['depends_on    2,140', 'dependsOn       310', 'DEPENDS-ON       45'], { w: 180 }),
       },
+      around: `
+        ledger: <Mail gateway, <Chat, <Login, <Name server 2
+        fx: <Edge router 3, <Edge router 7, <Peering 12, <Data center 2
+        team: <Edge router 3, <Config store, <On-call rota
+        region: <Rack 14, <Rack 15, <Photo store, Power feed B
+        run: Wiki, On-call rota
+        Data center 2: <Rack 40, <Video store
+        Chat: Chat team
+        Login: User store
+        Rack 14: <host-17, <host-22
+        Photo store: Image cache
+        Config store: Audit log`,
       steps: [
         { title: 'Every line says the same thing', kind: 'Symptom', add: 'checkout ledger fx team region run gl gf gt gr gb', state: 'checkout:active',
-          body: `Put yourself on call that day. The backbone is down, and you ask an incident copilot: what do our debug tools need in order to run?\n\nIts service map has one relationship type, \`RELATED_TO\`. The picture shows five links. The graph cannot say which ones matter without opening each edge. This map is illustrative, not Facebook's own.` },
+          body: `Put yourself on call that day. The backbone is down, and you ask an incident copilot: what do our debug tools need in order to run?\n\nIts service map has one relationship type, \`RELATED_TO\`. The debug tools have five links, and everything around them is linked the same way. The graph cannot say which ones matter without opening each edge. This map is illustrative, not Facebook's own.` },
         { title: 'The meaning is in a property', kind: 'Avoid', code: 'bad', focus: '2-3', state: 'checkout:found gl:hot gf:hot gt:hot gr:hot gb:hot', tags: [['checkout', '5 edges opened, 2 useful', { dx: -20, dy: -85, tone: 'bad' }]],
           body: `The real type sits in \`r.kind\`. To find dependencies, the query expands every edge, reads the property, and throws most of them away. It repeats that at each hop.\n\nThe waste grows with the node's degree. On a busy node it turns a small question into a large scan.` },
         { title: 'Spelling drifts, answers shrink', kind: 'Bad outcome', code: 'bad', focus: '3', drop: 'team gt', add: 'kinds', state: 'kinds:row1 checkout:active fx:active gf:hot ledger:ghost gl:out', tags: [['ledger', 'stored as dependsOn', { dy: -62, tone: 'bad' }]],
@@ -210,17 +233,30 @@ RETURN max(size(c.body)), avg(size(c.body))` },
         blob: slab(-290, -120, 'Object store', { a: 105, b: 80, h: 30 }), ts: slab(-300, 130, 'Metrics store', { a: 105, b: 80, h: 30 }),
         chunk: node(270, 175, 'Exclusivity'), pc: edge('c03', 'chunk', 'HAS_CHUNK'), cb: edge('c17', 'blob', '', { dash: true }), cm: edge('c17', 'ts', '', { dash: true }),
       },
+      around: `
+        acme: <C-40, <C-44, <C-51, Harbor Group
+        c22: Support team, C-31
+        c17: IT department
+        c03: Cloud North, Legal team
+        c09: Cloud North, C-12
+        C-40: C-52, Finance team
+        C-44: Legal team
+        C-31: Dock Systems
+        C-12: C-60
+        C-51: Finance team
+        Harbor Group: <Harbor Labs
+        Harbor Labs: <C-66`,
       steps: [
         { title: 'The contract that holds it all', kind: 'Symptom', add: 'heavy other', code: 'bad', state: 'heavy:row1:row2:row3:row4',
           body: `A lawyer asks a contract assistant: "If we end C-03, which other contracts are affected?" The assistant stores each document as one node: the PDF, the supplier name, the ids of cited contracts, and a daily read count.\n\nThere are thousands of nodes and almost no edges, so it cannot say. A person has to read. These contracts are made up.` },
-        { title: 'A list of ids is a hidden edge', kind: 'Avoid', code: 'bad', focus: '3-4', add: 'c03', move: { c03: [10, 170] }, state: 'heavy:row2:row3 other:row1:row2 c03:ghost', tags: [['c03', 'who cites me?', { dx: 130, dy: 10, tone: 'bad' }]],
+        { title: 'A list of ids is a hidden edge', kind: 'Avoid', alone: true, code: 'bad', focus: '3-4', add: 'c03', move: { c03: [10, 170] }, state: 'heavy:row2:row3 other:row1:row2 c03:ghost', tags: [['c03', 'who cites me?', { dx: 130, dy: 10, tone: 'bad' }]],
           body: `"Who else cites C-03?" means reading the \`cites\` list of **every** contract. There is no edge to follow back.\n\nThe same goes for the supplier. The two contracts already spell it differently, so the lawyer finds one and misses the other. A string cannot be corrected once or linked to an address. A value that other things have in common is usually a node.` },
         { title: 'Blobs and growing arrays', kind: 'Avoid', code: 'bad', focus: '2,5', drop: 'c03 other', add: 'v1 v2 v3 vh v12 v23', state: 'heavy:row1:row4 v1:found v2:found v3:found vh:hot v12:hot v23:hot', tags: [['heavy', 'one lock per counter update', { dx: 0, dy: -34, tone: 'bad' }]],
           facts: { title: 'Neo4j block format', rows: [['Up to about 31 B', 'per value', 'inline'], ['Larger values', 'own file', 'extra read'], ['Above 8,192 B', 'per value', 'chained records', true]], note: 'From the store formats page.' },
           body: `The PDF is stored away from the node and split into linked records. Backups and memory carry them too.\n\nThe counter array is worse: each update writes a new, longer value and locks the contract. Readers of the text and writers of the metric now share one record.` },
         { title: 'Split by how it is used', kind: 'Prefer', code: 'good', focus: '2-4,8', drop: 'heavy v1 v2 v3', add: 'c17 c03 c09 acme c22 s1 s2 q1 q2 q3 blob ts cb cm', move: { c03: [90, 140] }, state: 'c17:found c22:active c03:active q1:hot q3:hot', run: 'c22 c03', tags: [['blob', 'c.pdfUri points here', { dy: -48, tone: 'good' }]],
-          body: `Things you ask about become nodes. References become edges, so "who cites C-03?" is one hop and the lawyer gets a short list to read. The PDF goes to object storage and the node keeps its URI. Counters go to a metrics store.\n\nThe node keeps small facts that **describe** it.` },
-        { title: 'Four questions for a property', kind: 'Rule of thumb', code: 'find', focus: '2-5', state: 'c17:active acme:active s1:hot s2:hot', run: 'c17 acme c22',
+          body: `Things you ask about become nodes. References become edges, so "who cites C-03?" is one hop and the lawyer gets a short list to read: C-17 and C-22, out of everything here. The PDF goes to object storage and the node keeps its URI. Counters go to a metrics store.\n\nThe node keeps small facts that **describe** it.` },
+        { title: 'Four questions for a property', kind: 'Rule of thumb', code: 'find', focus: '2-5', state: 'c17:active acme:active s1:hot s2:hot', run: 'c17 acme c22', near: 'acme',
           facts: { title: 'Where should it live?', rows: [['Shared or linked?', 'supplier', 'node'], ['Refers to a record?', 'cites', 'edge'], ['Large and opaque?', 'pdf', 'object store'], ['Grows with time?', 'reads', 'metrics store']] },
           body: `Ask these in a review. In production, look for list properties named after other records, and measure how long strings get.\n\nDo not split everything. A title or a status as its own node adds hops and helps nobody. Embed by default, and extract when a query needs to **meet** at the value.` },
         { title: 'Text and vectors for RAG', kind: 'Judgement', code: 'good', drop: 'ts', add: 'chunk pc', state: 'chunk:found pc:new c03:active', tags: [['chunk', 'Chunk: text + embedding', { dy: -58, tone: 'good' }]],
@@ -272,11 +308,23 @@ RETURN s.name, alerts,
         prof: panel(190, 0, 'PROFILE, rows', ['find service: 1', 'match alerts: 3', 'match deploys: 6'], { w: 170 }),
         rows3: panel(190, 0, 'one row', ['alerts: 3', 'deploys: [v41, v42]'], { w: 170 }),
       },
+      around: `
+        svc: Bots team, Feature file, host-17, host-22, <Runbook 8, Score API
+        a1: Rule 5xx, Engineer 7
+        a2: Rule latency
+        a3: Rule memory, Engineer 12
+        d1: Build 880, Engineer 12
+        d2: Build 893, Commit 4be1
+        Bots team: <Engineer 7, <Engineer 15
+        Score API: <Core proxy
+        Feature file: <Query job
+        host-17: Rack 14
+        host-22: Rack 14`,
       steps: [
         { title: 'Two patterns with no link', kind: 'Avoid', add: 's1 s2 s3 t1 t2 x1 x2 x3 x4 x5 x6', code: 'cross', focus: '2', state: 'x1:hot x2:hot x3:hot x4:hot x5:hot x6:hot', tags: [['t1', '3 × 2 = 6 pairs', { dx: 110, dy: -60, tone: 'bad' }]],
           body: `After an outage like this, someone asks which team owns which service. A comma between two patterns that share no variable pairs everything with everything. This is a **Cartesian product**.\n\nSix pairs are harmless. With 5,000 services and 400 teams it is two million rows. Often the author meant \`(s)-[:OWNED_BY]->(t)\` and left out the edge.` },
         { title: 'A clause passes rows on', kind: 'How it works', drop: 's1 s2 s3 t1 t2', add: 'svc a1 a2 a3 d1 d2 e1 e2 e3 f1 f2 rows1', code: 'bad', focus: '1-2', state: 'svc:active a1:active a2:active a3:active e1:hot e2:hot e3:hot rows1:row0:row1:row2 d1:out d2:out f1:out f2:out',
-          body: `Cloudflare's extra rows came from a missing filter, not from this. The trap is the same: more rows than the author expected. Here an incident page wants a service with its alerts and deploys. The data is illustrative.\n\nCypher feeds each clause a table of rows. The first \`OPTIONAL MATCH\`, Cypher's outer join, finds three alerts. One row has become **three**, and the next clause runs once for each.` },
+          body: `Cloudflare's extra rows came from a missing filter, not from this. The trap is the same: more rows than the author expected. Here an incident page wants a service with its alerts and deploys. The data is illustrative, and the small discs are what else hangs off that service.\n\nCypher feeds each clause a table of rows. The first \`OPTIONAL MATCH\`, Cypher's outer join, finds three alerts. One row has become **three**, and the next clause runs once for each.` },
         { title: 'The second branch multiplies', kind: 'Avoid', code: 'bad', focus: '3', drop: 'rows1', add: 'rows2', state: 'svc:active d1:active d2:active f1:hot f2:hot rows2:row0:row1:row2:row3:row4:row5',
           body: `Two deploys match for each of three alerts, so there are six rows. Alerts and deploys have nothing to do with each other, but every combination is now in the result.\n\nAdd a third branch and it multiplies again.`,
           facts: { title: 'Rows for one busy service', rows: [['Alerts', 'branch 1', '40'], ['Deploys', 'branch 2', '40 × 30 = 1,200'], ['Runbooks', 'branch 3', '1,200 × 20 = 24,000', true]] } },

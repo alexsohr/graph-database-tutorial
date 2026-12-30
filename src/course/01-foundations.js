@@ -21,25 +21,43 @@ MATCH (:Officer {name: 'Officer 12'})
 RETURN DISTINCT m.name` },
       },
       scene: {
-        officerOf: panel(-190, -70, 'officer_of', ['12 → Reef Ltd', '12 → Palm Ltd', '31 → Gull Ltd'], { w: 130 }),
-        setUpBy: panel(0, 60, 'set_up_by', ['Reef → Law firm', 'Palm → Law firm', 'Gull → Law firm'], { w: 140 }),
+        officerOf: panel(-190, 0, 'officer_of', ['12 → Reef Ltd', '12 → Palm Ltd', '31 → Gull Ltd', '31 → Tern Ltd', '44 → Reef Ltd', '58 → Mako Ltd', '63 → Coral Ltd', '… and many more'], { w: 150 }),
+        setUpBy: panel(40, 0, 'set_up_by', ['Reef → Law firm', 'Palm → Law firm', 'Gull → Law firm', 'Tern → Law firm', 'Mako → Law firm', 'Coral → Law firm', 'Dune → Agent B', '… and many more'], { w: 160 }),
         a: node(-230, 10, 'Officer 12'), b: node(-40, -100, 'Reef Ltd'), c: node(-40, 120, 'Palm Ltd'), d: node(160, 10, 'Law firm'), e: node(320, -90, 'Gull Ltd'),
         ab: edge('a', 'b', 'OFFICER_OF'), ac: edge('a', 'c', 'OFFICER_OF'), db: edge('d', 'b', 'INTERMEDIARY_OF'), dc: edge('d', 'c', 'INTERMEDIARY_OF'), de: edge('d', 'e', ''),
       },
+      around: `
+        d: Tern Ltd, Mako Ltd, Coral Ltd, Heron Ltd, Kelp Ltd, Opal Ltd, Sable Ltd
+        a: 4 Hill Road
+        b: <Officer 44, <Officer 47, PO Box 90
+        c: <Officer 52, PO Box 90
+        e: <Officer 31, <Officer 36, 8 Bay Street
+        Tern Ltd: <Officer 31, <Officer 70
+        Mako Ltd: <Officer 58, 8 Bay Street
+        Coral Ltd: <Officer 63, Suite 200
+        Heron Ltd: <Officer 63, <Officer 66
+        Kelp Ltd: <Officer 71, Suite 200
+        Opal Ltd: <Officer 75
+        Sable Ltd: <Officer 77, <Officer 78
+        Officer 44: Dune Ltd
+        Dune Ltd: <Agent B, <Officer 81
+        Agent B: Finch Ltd, Lark Ltd
+        Officer 52: Wren Ltd
+        Wren Ltd: <Agent C, <Officer 84`,
       steps: [
         { title: 'A reporter has one name', kind: 'Real case', add: 'officerOf setUpBy', code: 'sql', focus: '1-2',
           body: `A reporter finds one name in the leak, a company officer. Who set up the companies behind that name?\n\nIn tables, the answer is spread out: one lists who runs which company, another lists who set each company up. They are linked only by **matching values**.\n\nThe names here are made up. The structure is the one ICIJ published.`,
           state: 'officerOf:row0:row1' },
         { title: 'Each hop is a join', kind: 'Relational', code: 'sql', focus: '3-5', state: 'officerOf:row0:row1 setUpBy:row0:row1',
-          tags: [['setUpBy', 'join, then join again', { dx: 130, dy: -56, tone: 'accent' }]],
+          tags: [['setUpBy', 'join, then join again', { dx: 60, dy: -34, tone: 'accent' }]],
           body: `From officer to company is one join. From company to middleman is another.\n\nTwo is fine. But a hidden owner often sits behind a company that owns a company. The reporter does not know how many layers there are, so nobody can say how many joins to write.`,
           note: ['Notice', 'Relational databases are not bad at relationships. They **recompute** them on every query.'] },
         { title: 'Store the links as links', kind: 'Graph', drop: 'officerOf setUpBy', add: 'a b c d e ab ac db dc de', code: 'cypher', focus: '1-3',
-          body: `A graph database keeps each relationship as a stored record that points at both of its ends.\n\nThis is the picture a reporter would draw on a whiteboard: a person, two companies, and the law firm that connects them. Now it is also the data model.` },
+          body: `A graph database keeps each relationship as a stored record that points at both of its ends.\n\nThe large discs are our story: a person, two companies, and the law firm that connects them. The small ones are what surrounds it: other officers, shared addresses, more companies. The leak is this picture, many thousands of times larger.` },
         { title: 'Follow, do not match', kind: 'Graph', code: 'cypher', focus: '2-3', state: 'a:found b:active c:active d:active ab:hot ac:hot db:hot dc:hot e:out de:out', run: 'a b d',
-          body: `Start at the officer, follow the links to both companies, then to the law firm. The work depends on how many links you touch, **not** on how many millions of records were leaked.\n\nGull Ltd is never read.` },
-        { title: 'One more hop finds the story', kind: 'Rule of thumb', code: 'cypher', state: 'a:active b:active c:active d:active e:found ab:hot db:hot de:hot', run: 'a b d e',
-          body: `Go one link further and Gull Ltd appears: another company from the same law firm, which was not in the first question.\n\nReach for a graph when the **path** is the answer. That also covers fraud rings, access rights, supply chains and outage impact.`,
+          body: `Start at the officer, follow the links to both companies, then to the law firm. The work depends on how many links you touch, **not** on how many millions of records were leaked.\n\nEverything faded here is never read. It could be forty nodes or forty million.` },
+        { title: 'One more hop finds the story', kind: 'Rule of thumb', code: 'cypher', state: 'a:active b:active c:active d:active e:found ab:hot db:hot de:hot', run: 'a b d e', near: 'd',
+          body: `Go one link further and Gull Ltd appears, with seven more companies from the same law firm. None were in the first question.\n\nReach for a graph when the **path** is the answer. That also covers fraud rings, access rights, supply chains and outage impact.`,
           note: ['Rule of thumb', 'If your hardest queries have a variable number of joins, you have a graph problem.'],
           facts: { title: 'Graph-shaped questions', rows: [['Who is behind this company?', 'journalism', 'path'], ['What breaks if this fails?', 'ops', 'reach'], ['Which accounts share a device?', 'fraud', 'cluster'], ['Total sales by month?', 'BI', 'use SQL']] } },
       ],
@@ -83,23 +101,37 @@ RETURN x.name;` },
         pp: panel(230, 50, 'DynamoDB', ['name: DynamoDB', 'region: us-east-1'], { w: 150 }),
         ep: panel(-60, 85, 'CALLS', ['purpose: state checks'], { w: 172 }),
       },
+      around: `
+        pay: <Order API, <Cart API, <Session API, <Login API, <Audit writer, <Price feed, <Report job
+        co: <Launch API, Launch queue
+        Launch API: <Auto Scaling, <Web console
+        odb: host-17, host-18, host-22
+        ldb: <DNS enactor 1, <DNS enactor 2, <DNS enactor 3
+        DNS enactor 1: <DNS planner
+        DNS enactor 2: <DNS planner
+        DNS enactor 3: <DNS planner
+        Order API: <Checkout
+        Cart API: <Checkout
+        Session API: <Checkout
+        Login API: <Web shop
+        Report job: Sales report`,
       steps: [
-        { title: 'Things become nodes', kind: 'Node', add: 'co pay odb ldb team', code: 'build', focus: '1-5',
+        { title: 'Things become nodes', kind: 'Node', alone: true, add: 'co pay odb ldb team', code: 'build', focus: '1-5',
           body: `It is midnight and new EC2 servers will not start. The on-call engineer asks what the launch path depends on. Start with the things in the answer: services, servers, a DNS record, a team. Each one is a **node**.\n\nThe pill above a node is its **label**, the kind of thing it is. A query uses labels to say where to start, for example every \`Service\`.\n\nThis map is a simplified version of AWS's report.` },
-        { title: 'Connections become edges', kind: 'Edge', add: 'calls w1 w2 owns', code: 'build', focus: '6-9', state: 'calls:new w1:new w2:new owns:new',
+        { title: 'Connections become edges', kind: 'Edge', alone: true, add: 'calls w1 w2 owns', code: 'build', focus: '6-9', state: 'calls:new w1:new w2:new owns:new',
           body: `An **edge** joins two nodes. Property graph products usually call it a **relationship**.\n\nEach edge has one **type**, such as \`CALLS\`, and a **direction**. Together they read as a sentence: the droplet manager, which looks after EC2's physical servers, calls DynamoDB. If you cannot read the edge aloud, its type is too vague.` },
-        { title: 'Details become properties', kind: 'Property', add: 'pp ep', code: 'build', focus: '2,6', state: 'pay:active calls:hot team:out ldb:out odb:out w1:out w2:out owns:out',
+        { title: 'Details become properties', kind: 'Property', alone: true, add: 'pp ep', code: 'build', focus: '2,6', state: 'pay:active calls:hot team:out ldb:out odb:out w1:out w2:out owns:out',
           body: `A **property** is a key and a value. Nodes can carry them, and so can edges.\n\nRegion describes DynamoDB, so it sits on the node. Purpose describes one call: the droplet manager needs DynamoDB for its state checks. On either node it would be wrong as soon as another service calls DynamoDB for another reason.`,
           note: ['Rule of thumb', 'Nouns become nodes, verbs become edges, adjectives become properties.'] },
         { title: 'Storing both directions', kind: 'Avoid', drop: 'pp ep', add: 'back', code: 'twice', focus: '3-4', state: 'back:hot calls:hot team:out ldb:out odb:out w1:out w2:out owns:out',
           tags: [['pay', 'two writes, one fact', { dx: 120, dy: 80, tone: 'bad' }]],
-          body: `The next question comes from the other end: DynamoDB is down, so who calls it? A common first instinct is to add \`CALLED_BY\`.\n\nNow one fact lives in two edges. A deploy removes one and forgets the other. During the outage two reports disagree about who is affected, and a team that should be paged is not.` },
-        { title: 'One edge, read from either end', kind: 'Prefer', drop: 'back', code: 'once', focus: '2,6', state: 'pay:found calls:hot co:active team:out ldb:out odb:out w1:out w2:out owns:out', run: 'pay co',
-          body: `Store the edge once, in the direction the sentence reads. A query can follow it forwards or backwards, so the same edge finds the cause and the victims.\n\nAdd a second edge only when it states a **different** fact. "Lambda calls DynamoDB" and "DynamoDB calls Lambda" would be two facts. "Calls" and "called by" are one.` },
-        { title: 'Paths and degree', kind: 'Vocabulary', code: 'build', focus: '6,8', state: 'co:active pay:found ldb:active calls:hot w2:hot', run: 'co pay ldb',
-          tags: [['pay', 'degree 3', { tone: 'accent', dx: 0, dy: 74 }]],
-          body: `A **path** is a chain of nodes and edges. Its **length** is the number of edges: from the droplet manager to the DNS record is two. Walking it is a **traversal**, and here it leads to the root cause.\n\nA node's **degree** is how many edges touch it. Watch this number in design reviews, because following every edge of a high-degree node costs more.`,
-          facts: { title: 'The whole vocabulary', rows: [['Label', 'kind of node', 'Service'], ['Type', 'kind of edge', 'CALLS'], ['Property', 'key and value', 'region: us-east-1'], ['Path length', 'edges walked', '2'], ['Degree', 'edges at a node', '3', true]] } },
+          body: `The next question comes from the other end: DynamoDB is down, so who calls it? A common first instinct is to add \`CALLED_BY\`.\n\nNow one fact lives in two edges. A deploy removes one and forgets the other. During the outage two reports disagree about who is affected.\n\nThe small services around it are made up. DynamoDB has many callers, and each would need the same double write.` },
+        { title: 'One edge, read from either end', kind: 'Prefer', drop: 'back', code: 'once', focus: '2,6', state: 'pay:found calls:hot co:active team:out ldb:out odb:out w1:out w2:out owns:out', run: 'pay co', near: 'pay',
+          body: `Store the edge once, in the direction the sentence reads. A query can follow it forwards or backwards, so the same edge finds the cause and the victims. Here DynamoDB has eight callers: the droplet manager and seven small ones.\n\nAdd a second edge only when it states a **different** fact. "Lambda calls DynamoDB" and "DynamoDB calls Lambda" would be two facts. "Calls" and "called by" are one.` },
+        { title: 'Paths and degree', kind: 'Vocabulary', code: 'build', focus: '6,8', state: 'co:active pay:found ldb:active calls:hot w2:hot', run: 'co pay ldb', near: 'pay',
+          tags: [['pay', 'degree 10', { tone: 'accent', dx: 0, dy: 74 }]],
+          body: `A **path** is a chain of nodes and edges. Its **length** is the number of edges: from the droplet manager to the DNS record is two. Walking it is a **traversal**, and here it leads to the root cause.\n\nA node's **degree** is how many edges touch it. DynamoDB has ten here, and the path needed two of them. Watch this number in design reviews, because following every edge of a high-degree node costs more.`,
+          facts: { title: 'The whole vocabulary', rows: [['Label', 'kind of node', 'Service'], ['Type', 'kind of edge', 'CALLS'], ['Property', 'key and value', 'region: us-east-1'], ['Path length', 'edges walked', '2'], ['Degree', 'edges at a node', '10', true]] } },
       ],
       quiz: { q: 'The droplet manager calls DynamoDB with a timeout of 800 ms. Other callers of DynamoDB use different timeouts. Where does the value belong?', options: ['On the DynamoDB node, as the service that is called', 'On the droplet manager node, as the service that sets it', 'On the CALLS edge between the two services', 'On a new Timeout label shared by all callers'], answer: 2, why: 'The value describes this one connection. On either node it would be ambiguous once a second caller or a second target exists.' },
       sources: [['Neo4j: graph database concepts', 'https://neo4j.com/docs/getting-started/appendix/graphdb-concepts/']],
@@ -127,9 +159,9 @@ MATCH (p:Person {name: 'Alice'})  // index lookup
 RETURN DISTINCT x.name` },
       },
       scene: {
-        ix: panel(-240, -90, 'key on src', ['1 → rows 0, 1, 2', '2 → row 3', '3 → row 4'], { w: 150 }),
-        tbl: panel(0, 10, 'follows', ['1 → 2', '1 → 3', '1 → 4', '2 → 5', '3 → 5'], { w: 110 }),
-        svc: panel(240, 90, 'person', ['2  Bob', '3  Cathy', '4  David', '5  Erin'], { w: 130 }),
+        ix: panel(-240, -90, 'key on src', ['1 → rows 0, 1, 2', '2 → row 3', '3 → row 4', '4 → rows 5, 6', '5 → row 7', '… and many more'], { w: 150 }),
+        tbl: panel(0, 10, 'follows', ['1 → 2', '1 → 3', '1 → 4', '2 → 5', '3 → 5', '4 → 2', '4 → 6', '5 → 7', '… and more'], { w: 110 }),
+        svc: panel(240, 90, 'person', ['2  Bob', '3  Cathy', '4  David', '5  Erin', '6  Farah', '7  Goran', '… and many more'], { w: 130 }),
         i1: edge('ix', 'tbl', 'rows'), i2: edge('tbl', 'svc', 'ids'),
         co: node(-290, -110, 'Alice'), r1: node(-130, -20, 'follow 1'), r2: node(30, 70, 'follow 2'), r3: node(190, 160, 'follow 3'),
         pay: node(40, -130, 'Bob'), ord: node(200, -40, 'Cathy'), auth: node(320, 60, 'David'),
@@ -144,6 +176,16 @@ RETURN DISTINCT x.name` },
         nep: panel(80, 160, 'Neptune Database', ['every fact is a quad', 'range scan on sorted indexes'], { w: 220 }),
         s1: edge('start', 'neo', 'read block'), s2: edge('start', 'spa', 'read range'), s3: edge('start', 'nep', 'read index'),
       },
+      around: `
+        pay: Erin, Photo 12, Group 5
+        ord: Erin, Photo 31, Event 8
+        auth: Farah, Group 5, Post 77
+        Erin: Goran, Photo 40
+        Farah: Event 8
+        tree: <Fan 101, <Fan 102, <Fan 103, <Fan 104, <Fan 105, <Fan 106, <Fan 107, Post 901, Post 902, Photo 903, Tour page
+        Fan 103: Post 901
+        Fan 105: Post 902
+        Fan 106: Tour page`,
       steps: [
         { title: 'Edges as rows', kind: 'Edge table', add: 'ix tbl svc i1 i2', code: 'table', focus: '1-5', state: 'ix:row0 tbl:row0:row1:row2',
           body: `Alice opens the app. Her page must show whom she follows, and it must load in well under a second. In a relational design the edges are rows, and an index on \`src\` finds the ones that start at person 1.\n\nThis is a perfectly good way to store a graph. TAO itself keeps its data in MySQL. One hop is one index lookup plus the matching rows. The people here are made up.` },
@@ -154,8 +196,8 @@ RETURN DISTINCT x.name` },
           body: `In **index-free adjacency**, a node holds direct references to its edges. A hop follows a reference and needs no global index.\n\nNeo4j's older record formats do this with linked lists on disk, called **relationship chains**. Reaching the third edge means reading the first two, and each read can land on a different page.` },
         { title: 'Keep neighbours in one block', kind: 'Locality', drop: 'co r1 r2 r3', add: 'blk pay ord auth b1 b2 b3', code: 'hop', focus: '4', state: 'blk:row1:row2:row3 b1:hot b2:hot b3:hot',
           body: `Following pointers is slow when they scatter across the disk. Neo4j's newer \`block\` format packs a node's labels, properties and a few relationships into one small block.\n\nOne page read can answer the hop. It is the default in Enterprise Edition and, since Neo4j 2026.11, for new Community databases, where the limit stays at about 34 billion nodes. Check which format an old database uses before you benchmark it.` },
-        { title: 'Big nodes get a tree again', kind: 'Reality check', add: 'tree ov', code: 'hop', focus: '4', state: 'blk:active tree:found ov:hot b1:out b2:out b3:out pay:out ord:out auth:out',
-          body: `Now replace Alice with a celebrity. A node with very many edges cannot fit in a block. Its edges overflow to a dense store, a **B+ tree** sorted by relationship type and direction.\n\nSo asking for one type stays selective. Asking for every edge of that node still reads every edge, whatever the engine. TAO has the same problem: past about 6,000 edges of one type, it does not cache the complete list.`,
+        { title: 'Big nodes get a tree again', kind: 'Reality check', add: 'tree ov', code: 'hop', focus: '4', state: 'blk:active tree:found ov:hot b1:out b2:out b3:out pay:out ord:out auth:out', near: 'tree',
+          body: `Now replace Alice with a celebrity. A node with very many edges cannot fit in a block. The small discs stand for a few of them. They overflow to a dense store, a **B+ tree** sorted by relationship type and direction.\n\nSo asking for one type stays selective. Asking for every edge of that node still reads every edge, whatever the engine. TAO has the same problem: past about 6,000 edges of one type, it does not cache the complete list.`,
           note: ['Adjacency is not magic', 'It removes the lookup. It does not remove the edges you asked to read.'] },
         { title: 'Three stores, one hop', kind: 'Rule of thumb', drop: 'blk pay ord auth tree', add: 'start neo spa nep s1 s2 s3', code: 'hop', focus: '1,3', state: 'start:found',
           body: `Products solve the hop differently, and index-based ones are real graph databases too. All of them use an index to find the **start** node, here Alice.\n\nIn a review, skip the word "native". Ask how many pages a hop reads, what happens at your celebrity, the highest-degree node, and what the reverse direction costs.`,

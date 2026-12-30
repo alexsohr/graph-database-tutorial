@@ -1,6 +1,7 @@
 // Isometric scene engine. A lesson declares its actors once; each step says
 // which are on stage, where they stand and what state they are in. Any step
 // can be computed from scratch, so deep links and going back both work.
+import { layout, visible, shown, MINI } from './around.js';
 const NS = 'http://www.w3.org/2000/svg';
 const UX = 0.9063, UY = 0.4226; // the two floor axes: (UX, UY) and (UX, -UY)
 const list = (s) => (s ? String(s).trim().split(/\s+/) : []);
@@ -99,10 +100,17 @@ export function stateAt(lesson, n) {
   seat(lesson.scene, on, pos);
   return { on, pos, st, tags: (step.tags || []).map(normTag), run: list(step.run) };
 }
-export function bounds(lesson) {
+// the frame for step n: steps that show the wider graph get a wider frame
+export function frameFor(lesson, n) {
+  const wide = (i) => visible(lesson, i).size > 0, w = wide(n);
+  return bounds(lesson, (i) => wide(i) === w, w ? layout(lesson).boxes : []);
+}
+export function bounds(lesson, use = () => true, extra = []) {
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   const grow = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+  extra.forEach((b) => { grow(b.x0, b.y0); grow(b.x1, b.y1); });
   lesson.steps.forEach((_, n) => {
+    if (!use(n)) return;
     const s = stateAt(lesson, n);
     const at = (id) => s.pos[id] || [lesson.scene[id].x, lesson.scene[id].y];
     s.on.forEach((id) => {
@@ -205,6 +213,11 @@ function drawTag(t, target) {
     ${b.lines.map((l, i) => `<text class="t-tag" y="${f((i - (b.lines.length - 1) / 2) * 15.5 + 0.5)}">${i ? '' : mark}${esc(l)}</text>`).join('')}</g>`);
 }
 
+function drawMini(name) {
+  const { rx, ry, h } = MINI, top = poly(arc(rx, ry, -h / 2, 0, 360, 28)), side = poly([...arc(rx, ry, -h / 2, 180, 0, 14), ...arc(rx, ry, h / 2, 0, 180, 14)]);
+  return el('g', { class: 'mini' }, `<path class="mini__side" d="${side}"/><path class="mini__top" d="${top}"/><text class="t-mini" y="17">${esc(shown(name))}</text>`);
+}
+
 const DEFS = `<filter id="sc-soft" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter>
   <pattern id="sc-hatch-dense" width="4.3" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-accent" width="2.95" height="8"/></pattern>
   <pattern id="sc-hatch-wide" width="6.4" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect class="p-accent" width="3" height="8"/></pattern>`;
@@ -217,18 +230,35 @@ export class Stage {
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   load(lesson) {
-    this.stop(); this.lesson = lesson; this.actors.clear();
+    this.stop(); this.lesson = lesson; this.actors.clear(); this.view = null;
     const vb = bounds(lesson).map(f).join(' ');
     this.host.innerHTML = `<svg class="stage-grid" viewBox="${vb}" aria-hidden="true"><defs><pattern id="sc-floor" width="49.847" height="23.244" patternUnits="userSpaceOnUse"><path d="M0 11.622L24.923 0L49.847 11.622L24.923 23.244Z"/></pattern></defs><rect x="-3000" y="-2200" width="6700" height="4900" fill="url(#sc-floor)"/></svg>`;
     this.svg = el('svg', { class: 'scene', viewBox: vb, role: 'img', 'aria-label': `Isometric diagram for ${lesson.title}` }, `<defs>${DEFS}</defs>`);
-    this.layers = ['slab', 'edge', 'panel', 'node', 'run', 'tag'].reduce((m, k) => ((m[k] = this.svg.appendChild(el('g'))), m), {});
-    this.host.append(this.svg);
+    this.layers = ['slab', 'around', 'edge', 'panel', 'node', 'run', 'tag'].reduce((m, k) => ((m[k] = this.svg.appendChild(el('g'))), m), {});
+    this.host.append(this.svg); this.grid = this.host.firstChild; this.loadAround();
     this.svg.addEventListener('pointerdown', (e) => this.grab(e));
+  }
+  loadAround() {
+    const L = this.lesson, { pos, links } = layout(L), box = this.layers.around; this.near = { nodes: new Map(), links: [] };
+    for (const [hub, name, back] of links) if ((pos[hub] || L.scene[hub]) && (pos[name] || L.scene[name])) this.near.links.push({ a: back ? name : hub, b: back ? hub : name, g: box.appendChild(el('path', { class: 'mini-link' })) });
+    for (const name in pos) { const g = drawMini(name); g.setAttribute('transform', `translate(${pos[name].map(f).join(' ')})`); box.append(g); this.near.nodes.set(name, { p: pos[name], g }); }
+  }
+  // `near` on a step lists the actors whose surroundings the query reads,
+  // or single small discs, which light up without their links
+  showAround(n) {
+    const step = this.lesson.steps[n], on = this.s.on, seen = visible(this.lesson, n), hubs = new Set(list(step.near).filter((k) => this.lesson.scene[k])), lit = new Set(list(step.near).filter((k) => !hubs.has(k)));
+    for (const l of this.near.links) {
+      const here = (k) => seen.has(k) || on.has(k), hot = hubs.has(l.a) || hubs.has(l.b);
+      l.g.classList.toggle('is-on', here(l.a) && here(l.b)); l.g.classList.toggle('is-lit', hot); if (hot) lit.add(l.a).add(l.b);
+    }
+    let i = 0; for (const [name, m] of this.near.nodes) { m.g.classList.toggle('is-on', seen.has(name)); m.g.classList.toggle('is-lit', lit.has(name)); m.g.style.transitionDelay = this.calm ? '' : `${i++ * 14}ms`; }
+    this.layers.around.classList.toggle('is-quiet', !!step.run && !step.near);
   }
   show(n, instant = false) {
     const L = this.lesson, s = stateAt(L, n), now = performance.now(); this.s = s; this.drag = {};
     this.timers.forEach(clearTimeout); this.timers = []; this.layers.run.innerHTML = '';
-    const quick = instant || this.calm; let k = 0;
+    const quick = instant || this.calm, to = frameFor(L, n); let k = 0; this.showAround(n);
+    this.view = { from: this.view?.cur || to, cur: this.view?.cur || to, to, t0: now, dur: quick ? 0 : 620 };
     const want = new Map();
     s.on.forEach((id) => want.set(id, L.scene[id]));
     s.tags.forEach((t) => { if (L.scene[t.target] && s.on.has(t.target)) want.set(t.id, t); });
@@ -266,10 +296,21 @@ export class Stage {
       a.cur.z = a.from.z + (a.to.z - a.from.z) * (a.fall ? drop(t) : e);
       if (a.leaving && t >= 1) { a.g.remove(); this.actors.delete(id); }
     }
+    const v = this.view, t = v.dur ? Math.max(0, Math.min(1, (now - v.t0) / v.dur)) : 1; if (t < 1) busy = true;
+    v.cur = v.to.map((x, i) => v.from[i] + (x - v.from[i]) * ease(t));
+    const vb = v.cur.map(f).join(' '); this.svg.setAttribute('viewBox', vb); this.grid.setAttribute('viewBox', vb);
     this.place(); return busy;
   }
   xy(id) { const a = this.actors.get(id), d = this.drag[id] || [0, 0]; return a ? [a.cur.x + d[0], a.cur.y + d[1] - a.cur.z] : null; }
   place() {
+    for (const l of this.near.links) {
+      const p = this.near.nodes.get(l.a)?.p || this.xy(l.a), q = this.near.nodes.get(l.b)?.p || this.xy(l.b);
+      if (!p || !q) continue;
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = (q[0] - p[0]) / len, v = (q[1] - p[1]) / len;
+      const far = this.near.nodes.has(l.b) ? 1 / Math.hypot(u / MINI.rx, v / (MINI.ry + MINI.h / 2)) : exit(outline(this.lesson.scene[l.b]), u, v);
+      const tip = [q[0] - u * (far + 1.5), q[1] - v * (far + 1.5)], w = (s) => `${f(tip[0] - u * 6 - v * 3 * s)} ${f(tip[1] - v * 6 + u * 3 * s)}`;
+      l.g.setAttribute('d', `M${f(p[0])} ${f(p[1])}L${tip.map(f).join(' ')}M${w(1)}L${tip.map(f).join(' ')}L${w(-1)}`);
+    }
     for (const [id, a] of this.actors) {
       a.g.style.opacity = f(a.cur.o);
       if (a.def.type === 'edge') this.placeEdge(a);

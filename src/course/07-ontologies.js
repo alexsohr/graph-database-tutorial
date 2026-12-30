@@ -177,22 +177,37 @@ ex:enables rdfs:domain     ex:GeneProduct .
         oper: node(-90, -160, 'GeneProduct', { badge: 'class' }), to: edge('teamC', 'oper', 'subClassOf'), vo: edge('ven', 'oper', 'subClassOf'), io: edge('pay', 'oper', 'a', { dash: true }),
         shacl: panel(190, 30, 'SHACL check', ['subject is a Protein', 'or an RNA'], { w: 150 }),
       },
+      around: `
+        api: <cdk2-activity, <mapk1-activity, <src-activity
+        svc: <Hydrolase, <Oxidoreductase
+        teamC: <CDK2, <MAPK1, <SRC, <LYZ, <CAT, <LDHA
+        cdk2-activity: <CDK2
+        mapk1-activity: <MAPK1
+        src-activity: <SRC
+        Hydrolase: <lyz-activity
+        lyz-activity: <LYZ
+        Oxidoreductase: <cat-activity, <ldha-activity
+        cat-activity: <CAT
+        ldha-activity: <LDHA
+        CDK2: <paper-31, <paper-40
+        MAPK1: <paper-40
+        LDHA: <paper-52`,
       steps: [
-        { title: 'A subclass adds a type', kind: 'Inference', add: 'api svc bill sub tb ib', code: 'rules', focus: '5', state: 'ib:new svc:found', run: 'bill api svc',
-          body: `A researcher searches for enzymes. The data only says that \`cdk1-activity\` is a \`KinaseActivity\`, so a plain search misses it.\n\nRDFS is a small vocabulary whose statements are **rules that add facts**. Every \`KinaseActivity\` is an \`EnzymeActivity\`, so this one is too. The dashed edge is inferred: a reasoner added it, no curator wrote it.` },
+        { title: 'A subclass adds a type', near: 'api', kind: 'Inference', add: 'api svc bill sub tb ib', code: 'rules', focus: '5', state: 'ib:new svc:found', run: 'bill api svc',
+          body: `A researcher searches for enzymes. The data only says that \`cdk1-activity\` is a \`KinaseActivity\`, so a plain search misses it.\n\nRDFS is a small vocabulary whose statements are **rules that add facts**. Every \`KinaseActivity\` is an \`EnzymeActivity\`, so this one is too. The dashed edge is inferred: a reasoner added it, no curator wrote it. The same rule covers the small activities beside it. Paper ids are invented.` },
         { title: 'A subproperty adds an edge', kind: 'Inference', add: 'pay op ans', code: 'rules', focus: '6', state: 'op:hot ans:new',
           body: `Properties can have parents too. Whatever \`enables\` an activity is also \`capableOf\` it. \`CDK1\` is a real human protein. The model around it is simplified.\n\nLoad the specific fact and query the general one. A search for what is capable of this activity finds \`CDK1\`, even though that edge was never loaded.` },
-        { title: 'Domain and range add types', kind: 'Inference', add: 'teamC ip', code: 'rules', focus: '7-8', state: 'ip:new teamC:found op:hot',
-          body: `\`domain\` names the class of whatever sits on the left of a property. \`range\` does the same for the right.\n\nThey read like column types, but they work in the other direction. Because \`CDK1\` enables something, it is concluded to be a \`Protein\`.` },
+        { title: 'Domain and range add types', near: 'teamC', kind: 'Inference', add: 'teamC ip', code: 'rules', focus: '7-8', state: 'ip:new teamC:found op:hot',
+          body: `\`domain\` names the class of whatever sits on the left of a property. \`range\` does the same for the right.\n\nThey read like column types, but they work in the other direction. Because \`CDK1\` enables something, it is concluded to be a \`Protein\`. So is every small disc that enables an activity.` },
         { title: 'Avoid: domain as a check', kind: 'Avoid', drop: 'pay', add: 'rep wop wt', code: 'wrong', focus: '2,5', state: 'rep:found wop:hot wt:new',
           tags: [['rep', 'now a Protein', { dy: 72, tone: 'bad' }]],
           body: `A loader bug puts a paper id where the protein should be. A database with typed columns would reject it.\n\nRDFS reports no error. It concludes that the paper **is a protein**. One bad row has now created a false fact, and every researcher who lists proteins gets a journal article.` },
-        { title: 'Avoid: two domains', kind: 'Avoid', drop: 'rep api', add: 'pay op ip ven iv', code: 'multi', focus: '2-3,6', state: 'ip:new iv:new pay:found', move: { svc: [220, -130] },
+        { title: 'Avoid: two domains', alone: true, kind: 'Avoid', drop: 'rep api', add: 'pay op ip ven iv', code: 'multi', focus: '2-3,6', state: 'ip:new iv:new pay:found', move: { svc: [220, -130] },
           tags: [['ven', 'both, not either', { dy: 74, tone: 'bad' }]],
           body: `RNA molecules can enable activities too, so someone adds a second domain. That reads like "protein or RNA".\n\nThe standard says **and**. Anything that enables an activity is now both a protein and an RNA. \`CDK1\` just became an RNA, and every count of either kind is wrong.` },
-        { title: 'Prefer: general, then validate', kind: 'Prefer', drop: 'ip iv svc', add: 'oper to vo io shacl', code: 'fix', focus: '2-6', move: { teamC: [-280, -60], oper: [-90, -170], ven: [90, -80], pay: [-170, 110], bill: [170, 150] }, state: 'io:new to:new vo:new oper:found shacl:row0:row1',
+        { title: 'Prefer: general, then validate', alone: true, kind: 'Prefer', drop: 'ip iv svc', add: 'oper to vo io shacl', code: 'fix', focus: '2-6', move: { teamC: [-280, -60], oper: [-90, -170], ven: [90, -80], pay: [-170, 110], bill: [170, 150] }, state: 'io:new to:new vo:new oper:found shacl:row0:row1',
           body: `Point the domain at one class that is true for every user of the property, here \`GeneProduct\`, or leave it out.\n\nThen put the rejecting rule in SHACL, a separate validation language. RDFS says what follows from the data. SHACL says whether the data is acceptable.` },
-        { title: 'Pay on write or on read', kind: 'Trade-off', drop: 'shacl', code: 'rules', state: 'io:hot op:hot oper:active', run: 'pay oper',
+        { title: 'Pay on write or on read', alone: true, kind: 'Trade-off', drop: 'shacl', code: 'rules', state: 'io:hot op:hot oper:active', run: 'pay oper',
           body: `Inferred facts have to be computed at some point. Do it on load and reads are fast, but storage grows and deletes need care. Do it per query and data stays small, but queries do more work.\n\nFind out which one your store does before you size it.`,
           facts: { title: 'What each statement adds', rows: [['subClassOf', 'instance', 'a type'], ['subPropertyOf', 'pair of things', 'an edge'], ['domain', 'left side', 'a type'], ['range', 'right side', 'a type']], note: 'None of the four can reject a fact.' } },
       ],
@@ -256,9 +271,21 @@ d:nurse-2   ex:metWith d:visitor-9 .
         prod: node(-230, 70, 'patient-1'), build: node(0, -20, 'nurse-2'), vend: node(230, 70, 'visitor-9'),
         t1: edge('prod', 'build', 'metWith'), t2: edge('build', 'vend', 'metWith'), t3: edge('prod', 'vend', 'metWith', { dash: true }),
       },
+      around: `
+        ana: <fingernail, <knuckle
+        sre: <thumb, <palm, <index finger
+        plat: <forearm, <elbow, <upper arm
+        thumb: <thumbnail
+        forearm: <radius, <ulna
+        upper arm: <humerus
+        prod: patient-4, porter-1, doctor-3
+        build: <patient-4, <patient-6, <patient-8, <doctor-3, nurse-5, visitor-2
+        vend: visitor-2, visitor-11, <porter-1
+        nurse-5: patient-14, patient-15
+        patient-6: visitor-12`,
       steps: [
-        { title: 'Let a property chain', kind: 'Property', add: 'ana sre plat m1 m2 m3', code: 'props', focus: '6,10-11', state: 'm1:hot m2:hot m3:new', run: 'ana sre plat',
-          body: `A doctor asks for all injuries of the upper limb. A cut finger must be in the answer.\n\nOWL is a language that builds on RDFS and says more. Each statement in it is an **axiom**: something you declare to be true. Mark \`partOf\` as **transitive**: the finger is part of the hand, the hand is part of the upper limb, so the finger is too.` },
+        { title: 'Let a property chain', near: 'ana sre plat', kind: 'Property', add: 'ana sre plat m1 m2 m3', code: 'props', focus: '6,10-11', state: 'm1:hot m2:hot m3:new', run: 'ana sre plat',
+          body: `A doctor asks for all injuries of the upper limb. A cut finger must be in the answer.\n\nOWL is a language that builds on RDFS and says more. Each statement in it is an **axiom**: something you declare to be true. Mark \`partOf\` as **transitive**: the finger is part of the hand, the hand is part of the upper limb, so the finger is too. The same goes for every small part shown.` },
         { title: 'Read it from both ends', kind: 'Property', drop: 'm3', add: 'h1', code: 'props', focus: '7', state: 'm2:hot h1:new', run: 'plat sre',
           body: `\`inverseOf\` says two properties are the same link seen from opposite ends. Load \`partOf\` and queries can use \`hasPart\`.\n\nOther switches include **symmetric** (\`adjacentTo\` holds in both directions) and **functional** (at most one value).` },
         { title: 'Kinds that cannot overlap', kind: 'Class', drop: 'ana sre plat', add: 'hum sa bot dj b1 b2', code: 'props', focus: '8,12', state: 'dj:hot b1:new b2:new bot:found',
@@ -269,9 +296,9 @@ d:nurse-2   ex:metWith d:visitor-9 .
         { title: 'Avoid: half a definition', kind: 'Avoid', drop: 'ip', code: 'prim', focus: '2,7', state: 'priv:out hr:hot ra:hot cond:row0 pat:active',
           tags: [['pat', 'never classified', { dy: 72, tone: 'bad' }]],
           body: `Swap in \`subClassOf\` and the arrow points one way. Every bacterial case has a bacterium, but having a bacterium does **not** make it a bacterial case.\n\nNothing fails. The ward's list of bacterial cases just comes back empty, which looks like good news.` },
-        { title: 'Avoid: a rule that is not true', kind: 'Avoid', drop: 'pat role adm priv cond', add: 'prod build vend t1 t2 t3', code: 'trust', focus: '3,6', state: 't1:hot t2:hot t3:new vend:found', run: 'prod build vend',
+        { title: 'Avoid: a rule that is not true', near: 'build', kind: 'Avoid', drop: 'pat role adm priv cond', add: 'prod build vend t1 t2 t3', code: 'trust', focus: '3,6', state: 't1:hot t2:hot t3:new vend:found', run: 'prod build vend',
           tags: [['vend', 'met patient-1?', { dy: 72, tone: 'bad' }]],
-          body: `The patient met the nurse. The nurse met a visitor. A transitive \`metWith\` concludes that the patient met the visitor, which never happened. One wrong axiom adds a false link for every such pair.\n\nAn infection may still travel that way, but that is a path to query, with dates at each step. An axiom applies to every present and future fact, so look for a counterexample first.` },
+          body: `The patient met the nurse. The nurse met a visitor. A transitive \`metWith\` concludes that the patient met the visitor, which never happened. Everyone else around this nurse gets false links too.\n\nAn infection may still travel that way, but that is a path to query, with dates at each step. An axiom applies to every present and future fact, so look for a counterexample first.` },
         { title: 'Add axioms that earn a place', kind: 'Rule of thumb', drop: 't3', code: 'props', state: 'prod:active build:active vend:active t1:hot t2:hot',
           tags: [['build', 'no shortcut edge', { dy: -62, tone: 'good' }]],
           body: `Each axiom should either answer a question you have or catch a mistake you fear. If it does neither, leave it out.\n\nRun a reasoner in CI and review the **new** inferred facts as you would review a code change.`,
@@ -292,7 +319,7 @@ FROM person p
 WHERE NOT EXISTS (
   SELECT 1 FROM parent_of c
   WHERE c.parent_id = p.id )
--- George III` },
+-- George III, Edward VI` },
         owl: { title: 'Open world', tab: 'OWL', lang: 'turtle', src: `
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 PREFIX owl:  <http://www.w3.org/2002/07/owl#>
@@ -326,27 +353,36 @@ SELECT ?person WHERE {
       scene: {
         inv: node(-190, -100, 'Henry VIII', { badge: 'Person' }), logs: node(-190, 90, 'George III', { badge: 'Person' }), k1: node(40, -100, 'Edward VI', { badge: 'Person' }),
         e1: edge('inv', 'k1', 'hasChild'),
-        res: panel(210, 60, 'NOT EXISTS result', ['George III'], { w: 160 }), unk: panel(210, 60, 'is he childless?', ['yes: not provable', 'no: not provable', 'so: unknown'], { w: 170 }),
+        res: panel(210, 60, 'NOT EXISTS result', ['George III', 'Edward VI'], { w: 160 }), unk: panel(210, 60, 'is he childless?', ['yes: not provable', 'no: not provable', 'so: unknown'], { w: 170 }),
         k2: node(40, 90, 'some mother'), e2: edge('logs', 'k2', 'hasMother', { dash: true }),
         red: node(70, -90, 'Augusta'), blue: node(70, 110, 'Charlotte'), o1: edge('logs', 'red', 'hasMother'), o2: edge('logs', 'blue', 'hasMother'),
         sm: edge('red', 'blue', 'sameAs', { dash: true, arrow: false }), df: edge('red', 'blue', 'different', { arrow: false }),
       },
+      around: `
+        inv: House of Tudor, Greenwich Palace, Hampton Court, Mary Rose, Trinity College, Act of Supremacy, Windsor Castle, Westminster Abbey
+        k1: House of Tudor, Greenwich Palace, Hampton Court, Westminster Abbey
+        logs: House of Hanover, Kew Palace, Windsor Castle, Norfolk House, Royal Academy, Buckingham House, Westminster Abbey, Regency Act 1811
+        Greenwich Palace: London
+        Norfolk House: London
+        Royal Academy: London
+        Mary Rose: Portsmouth
+        Trinity College: Cambridge`,
       steps: [
-        { title: 'SQL: no row means no', kind: 'Closed world', add: 'inv logs k1 e1 res', code: 'sql', focus: '3-6', state: 'logs:found res:row0',
-          body: `A history site wants a list of kings without children. Its small copy of the data has no child row for George III, so SQL lists him. In fact he had many children. Nobody had loaded them.\n\nThis is the **closed-world assumption**: what the database does not contain is taken to be false. It fits data you own and keep complete.` },
+        { title: 'SQL: no row means no', kind: 'Closed world', add: 'inv logs k1 e1 res', code: 'sql', focus: '3-6', state: 'logs:found k1:found res:row0:row1',
+          body: `A history site wants a list of kings without children. Its copy holds palaces, laws and houses, but no child row for George III or Edward VI, so SQL lists both. Edward had no children. George had many, and nobody had loaded them.\n\nThis is the **closed-world assumption**: what the database does not contain is taken to be false. It fits data you own and keep complete.` },
         { title: 'OWL: no fact means unknown', kind: 'Open world', drop: 'res', add: 'unk', code: 'owl', focus: '10', state: 'logs:active unk:row2',
           body: `OWL makes the **open-world assumption**. A missing fact is missing, not false. Another source may know the children of George III.\n\nThis suits data merged from many sources, like Wikidata, where nobody holds the full picture. It is the wrong default when your job is to find the gaps.` },
-        { title: 'A required value is not checked', kind: 'Surprise', drop: 'unk', add: 'k2 e2', code: 'owl', focus: '6-10', state: 'k2:ghost e2:new',
+        { title: 'A required value is not checked', alone: true, kind: 'Surprise', drop: 'unk', add: 'k2 e2', code: 'owl', focus: '6-10', state: 'k2:ghost e2:new',
           tags: [['k2', 'someone, unnamed', { dx: 0, dy: 72, tone: 'accent' }]],
           body: `You add an axiom: every person has some mother. It looks like \`NOT NULL\`.\n\nThe reasoner does not complain about George III. It concludes that a mother **exists** and that we do not know who. An unknown mother is a fine answer in an open world.` },
-        { title: 'Two names can be one thing', kind: 'Avoid', drop: 'inv k1 k2', add: 'red blue o1 o2 sm', move: { logs: [-190, 10] }, code: 'same', focus: '3-6', state: 'o1:hot o2:hot sm:new red:found blue:found',
+        { title: 'Two names can be one thing', alone: true, kind: 'Avoid', drop: 'inv k1 k2', add: 'red blue o1 o2 sm', move: { logs: [-190, 10] }, code: 'same', focus: '3-6', state: 'o1:hot o2:hot sm:new red:found blue:found',
           tags: [['blue', 'merged', { dy: 74, tone: 'bad' }]],
           body: `You declare that a person has at most one mother, expecting a uniqueness check. Then a faulty import adds Charlotte, who was his wife.\n\nOWL has **no unique name assumption**: two names may refer to the same thing. So it concludes that his mother and his wife are one person, and their facts are pooled.` },
-        { title: 'Say that they are different', kind: 'Prefer', drop: 'sm', add: 'df', code: 'same', focus: '8-10', state: 'df:new o1:hot o2:hot logs:found',
+        { title: 'Say that they are different', alone: true, kind: 'Prefer', drop: 'sm', add: 'df', code: 'same', focus: '8-10', state: 'df:new o1:hot o2:hot logs:found',
           tags: [['logs', 'conflict found', { dy: 72, tone: 'good' }]],
           body: `State that the two women are distinct and the same data becomes a contradiction a reasoner can report.\n\nThis only covers people you listed. If your aim is to stop bad records, use a SHACL shape instead. It counts names and needs no such list.` },
-        { title: 'SPARQL reads what is stored', kind: 'In practice', drop: 'red blue', add: 'inv k1 e1 res', move: { logs: [-190, 90] }, code: 'sparql', focus: '4-5', state: 'logs:found res:row0', run: 'inv k1',
-          body: `SPARQL, the RDF query language, does let you test for absence. \`FILTER NOT EXISTS\` returns George III.\n\nRead the result with care. It means "no child is **recorded**", and that is what the site should say.` },
+        { title: 'SPARQL reads what is stored', kind: 'In practice', drop: 'red blue', add: 'inv k1 e1 res', move: { logs: [-190, 90] }, code: 'sparql', focus: '4-5', state: 'logs:found k1:found res:row0:row1', run: 'inv k1 logs',
+          body: `SPARQL, the RDF query language, does let you test for absence. \`FILTER NOT EXISTS\` returns George III and Edward VI.\n\nRead the result with care. It means "no child is **recorded**", and that is what the site should say.` },
         { title: 'Choose the world on purpose', kind: 'Rule of thumb', code: 'sparql', state: 'inv:active logs:active k1:active',
           body: `Ask one question of each dataset: if a fact is missing, whose problem is it?\n\nIf your own pipeline should have loaded it, close the world and validate. If the data comes from others, keep it open. When you know that nothing exists, record that, as Wikidata does for Elizabeth I.`,
           facts: { title: 'Missing fact means', rows: [['SQL', 'NOT EXISTS', 'false'], ['OWL reasoner', 'axioms', 'unknown', true], ['SPARQL', 'NOT EXISTS', 'not stored'], ['SHACL', 'minCount', 'violation']] },
@@ -423,21 +459,32 @@ d:rivers a dcat:DatasetSeries ;
         led: node(-200, 100, 'rivers', { badge: 'DatasetSeries' }), nofo: panel(150, 120, 'Report: conforms true', ['focus nodes: 0'], { w: 190 }),
         rep2: panel(150, 120, 'Report: conforms false', ['focus nodes: 1', 'rivers: publisher minCount'], { w: 210 }), f3: edge('shape', 'led', 'checks', { dash: true }),
       },
+      around: `
+        bill: hourly.csv, stations.json, Air API, Environment, Licence CC BY, Hourly, Berlin
+        srch: stops.csv, stops.zip, Transport, Licence CC BY, Berlin
+        hourly.csv: CSV, Licence CC BY
+        stations.json: JSON
+        Air API: JSON, API manual
+        stops.csv: CSV
+        stops.zip: ZIP
+        Environment: Theme list
+        Transport: Theme list
+        Berlin: Germany`,
       steps: [
         { title: 'Two records, one is broken', kind: 'Problem', add: 'bill pay srch o t1 t2', code: 'data', focus: '12-13', state: 'srch:found t2:row0:row1',
-          body: `A portal collects dataset records from many agencies. \`bus-stops\` arrives with no publisher and a star rating of "high". A user who finds an error in it has nobody to write to.\n\nAn OWL reasoner accepts the missing publisher, because missing only means unknown. You need something that says **no**. The records and the star rating are invented.` },
+          body: `A portal collects dataset records from many agencies. \`bus-stops\` arrives with no publisher and a star rating of "high". A user who finds an error in it has nobody to write to.\n\nAn OWL reasoner accepts the missing publisher, because missing only means unknown. You need something that says **no**. The records and the star rating are invented, and the code shows only what the shape will check.` },
         { title: 'A shape picks its targets', kind: 'Concept', drop: 'pay t1 t2', add: 'shape f1 f2', code: 'shape', focus: '8-9', state: 'f1:new f2:new shape:row0 bill:active srch:active',
-          body: `SHACL is the W3C language for validating RDF data. A **shape** is a set of conditions plus a target.\n\nHere the target is every \`Dataset\`. The nodes it selects are called **focus nodes**. SHACL looks at the data as given, so a missing value counts as missing.` },
-        { title: 'Conditions on each property', kind: 'Prefer', add: 't1 t2', code: 'shape', focus: '10-15', state: 'shape:row1:row2 t1:row0 t2:row0:row1 srch:found',
+          body: `SHACL is the W3C language for validating RDF data. A **shape** is a set of conditions plus a target.\n\nHere the target is every \`Dataset\`. The nodes it selects are called **focus nodes**. The files, themes and licences around them are not datasets, so this shape skips them. SHACL looks at the data as given: a missing value counts as missing.` },
+        { title: 'Conditions on each property', alone: true, kind: 'Prefer', add: 't1 t2', code: 'shape', focus: '10-15', state: 'shape:row1:row2 t1:row0 t2:row0:row1 srch:found',
           body: `Each property shape names a path and its limits: how many values, which class, which datatype, which range. This shape is our own, and stricter than DCAT-AP about publishers.\n\nCompare this with OWL. There, "at most one publisher" could merge two agencies. Here it is counted, and a second publisher is a violation.` },
-        { title: 'The result is a report', kind: 'Output', drop: 't1 t2 f1', add: 'rep', code: 'report', focus: '6-12', state: 'rep:row0:row1:row2 srch:found f2:hot bill:out',
+        { title: 'The result is a report', alone: true, kind: 'Output', drop: 't1 t2 f1', add: 'rep', code: 'report', focus: '6-12', state: 'rep:row0:row1:row2 srch:found f2:hot bill:out',
           body: `Validation returns a report, and the report is RDF too. Each result names the node, the property and the constraint that failed.\n\nThat makes it usable by programs. You can send it to the agency, or to an LLM that drafted the record, as a precise request to try again.` },
-        { title: 'A report stops nothing by itself', kind: 'Architecture', drop: 'bill srch shape rep', add: 'ext gate graph quar g1 g2 g3', code: 'report', focus: '6', state: 'gate:found g3:hot quar:active', run: 'ext gate quar',
+        { title: 'A report stops nothing by itself', alone: true, kind: 'Architecture', drop: 'bill srch shape rep', add: 'ext gate graph quar g1 g2 g3', code: 'report', focus: '6', state: 'gate:found g3:hot quar:active', run: 'ext gate quar',
           body: `The standard defines validation. It does not say when to run it. Some triplestores can validate inside the transaction. Otherwise you place the check yourself.\n\nPut it between the harvester and the catalogue, and send failures to a queue somebody owns.` },
-        { title: 'Avoid: a check that checks nothing', kind: 'Avoid', drop: 'ext gate graph quar', add: 'led shape nofo', move: { shape: [150, -60] }, code: 'miss', focus: '2-3,6', state: 'led:found shape:row0 nofo:row0',
+        { title: 'Avoid: a check that checks nothing', alone: true, kind: 'Avoid', drop: 'ext gate graph quar', add: 'led shape nofo', move: { shape: [150, -60] }, code: 'miss', focus: '2-3,6', state: 'led:found shape:row0 nofo:row0',
           tags: [['nofo', 'green, and wrong', { dy: 86, tone: 'bad' }]],
           body: `\`rivers\` is a \`DatasetSeries\`. The shape targets \`Dataset\`. DCAT makes every series a dataset, but that triple is not in the data graph. SHACL finds no focus nodes.\n\nZero nodes, zero violations, so \`conforms true\`. The portal publishes a broken record with a green check. A typo in the target class does the same.` },
-        { title: 'Prefer: count what you checked', kind: 'Prefer', drop: 'nofo', add: 'f3 rep2', code: 'miss', focus: '6', state: 'f3:new led:found rep2:row0:row1',
+        { title: 'Prefer: count what you checked', alone: true, kind: 'Prefer', drop: 'nofo', add: 'f3 rep2', code: 'miss', focus: '6', state: 'f3:new led:found rep2:row0:row1',
           body: `Load the class hierarchy with the data, fail the build when a shape has no focus nodes, and keep one bad record per shape as a test.\n\nThe shapes above use the 2017 Recommendation. SHACL 1.2 Core is still a W3C Working Draft, dated 17 December 2026.`,
           facts: { title: 'Which tool says what', rows: [['RDFS, OWL', 'what else is true?', 'infer'], ['SHACL', 'is this acceptable?', 'validate', true], ['sh:Warning', 'softer severity', 'report']], note: 'Any result makes conforms false, including a warning, in the 2017 version.' } },
       ],
@@ -494,6 +541,21 @@ ex:locatedIn a owl:ObjectProperty ;
         p1: edge('x', 'y', 'partOf'), p2: edge('y', 'z', 'partOf'), p3: edge('x', 'z', 'partOf', { dash: true, bend: 75 }),
         inv: edge('root', 'c1', 'inverseOf', { bend: 45 }), eng: node(-190, 60, 'EL reasoner'), ax: panel(130, -40, 'your ontology', ['PumpFault = Fault and ...', 'SealLeak subClassOf ...', 'locatedIn inverseOf ...'], { w: 200 }), rd: edge('ax', 'eng', 'reads'),
       },
+      around: `
+        root: <MotorFault, <SensorFault, <PipeFault
+        c1: <BearingWear, <ShaftCrack
+        c2: <ActuatorFault, <SeatErosion
+        g1: <GasketLeak, <O-ringLeak
+        g3: <JammedByDebris
+        MotorFault: <WindingShort, <BearingWear
+        SensorFault: <SensorDrift
+        PipeFault: <PipeCorrosion
+        x: <spring-4
+        y: <motor-2, <impeller-2, <bearing-9
+        z: <pump-3, <valve-8, <separator-1
+        motor-2: <winding-6
+        pump-3: <impeller-3, <seal-5
+        valve-8: <actuator-8`,
       steps: [
         { title: 'Full OWL is expensive', kind: 'Problem', add: 'full', code: 'el', focus: '5-10', state: 'full:active',
           tags: [['full', 'consistency: N2EXPTIME-complete', { dy: -40, tone: 'bad' }]],
@@ -501,11 +563,11 @@ ex:locatedIn a owl:ObjectProperty ;
         { title: 'Three smaller languages', kind: 'Concept', add: 'el ql rl', code: 'el', state: 'el:active ql:active rl:active full:out',
           body: `A **profile** is a restricted version of OWL. You give up some kinds of axiom and get a cost guarantee in return. The W3C defines three: EL, QL and RL.\n\nThey are restricted in different directions. None is simply a smaller copy of another.` },
         { title: 'EL: very large class trees', kind: 'Profile', drop: 'full el ql rl', add: 'root c1 c2 g1 g2 g3 r1 r2 r3 r4 r5', code: 'el', focus: '5-9', state: 'r1:new r2:new root:active c1:found c2:found',
-          body: `Use EL when the **ontology itself** is huge. Picture this fault tree with 100,000 classes. The reasoner places each defined class in the tree, in polynomial time. EL is expressive enough for SNOMED CT, a very large medical terminology.\n\nYou lose inverses, "only" restrictions, negation, cardinality and functional object properties.` },
+          body: `Use EL when the **ontology itself** is huge. Picture this fault tree growing to 100,000 classes. The reasoner places each defined class in the tree, in polynomial time. EL is expressive enough for SNOMED CT, a very large medical terminology.\n\nYou lose inverses, "only" restrictions, negation, cardinality and functional object properties.` },
         { title: 'QL: huge data, left in place', kind: 'Profile', drop: 'root c1 c2 g1 g2 g3', add: 'q rw ont dbs q1 q2 q3', code: 'ql', focus: '5-7', state: 'q1:hot q2:hot q3:hot dbs:found', run: 'q rw dbs',
           body: `Use QL when the **data** is huge and already sits in SQL, as at Statoil. The geologist asks for all wells. The query is rewritten with the axioms, then the database runs plain SQL. No triples are copied. The tables here are simplified.\n\nThe price is a tightly limited language: no transitive properties, no property chains, no \`sameAs\`.` },
-        { title: 'RL: rules over a triple store', kind: 'Profile', drop: 'q rw ont dbs', add: 'x y z p1 p2 p3', code: 'rl', focus: '1-3', state: 'p1:hot p2:hot p3:new', run: 'x y z',
-          body: `Use RL when you want useful inference over instance data with a rule engine. A leaking seal is part of a pump, so it is part of the platform. It keeps transitivity, inverses and \`sameAs\`.\n\nIt will not invent things. An axiom that says "every pump has some owner" cannot create an unnamed owner in RL, so that form is not allowed.` },
+        { title: 'RL: rules over a triple store', near: 'x y z', kind: 'Profile', drop: 'q rw ont dbs', add: 'x y z p1 p2 p3', code: 'rl', focus: '1-3', state: 'p1:hot p2:hot p3:new', run: 'x y z',
+          body: `Use RL when you want useful inference over instance data with a rule engine. A leaking seal is part of a pump, so it is part of the platform, and so is every small part here. It keeps transitivity, inverses and \`sameAs\`.\n\nIt will not invent things. An axiom that says "every pump has some owner" cannot create an unnamed owner in RL, so that form is not allowed.` },
         { title: 'Avoid: drifting out of profile', kind: 'Avoid', drop: 'x y z', add: 'ax eng rd', code: 'mix', focus: '3,5', state: 'ax:row2 eng:found',
           tags: [['eng', 'no guarantee now', { dy: 72, tone: 'bad' }]],
           body: `Someone adds one inverse to an EL ontology. The file is still valid OWL, but it is no longer EL.\n\nThe guarantee is gone, and a reasoner built for EL may not act on that axiom. A pump fault that is missing from the list looks the same as no fault. Check the profile in CI.` },
@@ -570,22 +632,32 @@ a:c_12332 skos:closeMatch dbr:Maize .
         vk: node(210, 90, 'maize', { badge: 'EuroVoc' }), vd: node(170, -70, 'Maize', { badge: 'DBpedia' }),
         x1: edge('k', 'vk', 'exactMatch'), x2: edge('k', 'vd', 'closeMatch'),
       },
+      around: `
+        cont: <wheat, <rice, <barley, <sorghum, <oats, <rye, <millets
+        d1: drought, irrigation, Kenya
+        d2: fertilizers, drought, soil fertility
+        d3: seed storage, seed quality
+        irrigation: <report-15, <report-21
+        drought: <report-21
+        soil fertility: <report-30, <fertilizers
+        seed storage: <leaflet-6
+        Kenya: <report-30`,
       steps: [
-        { title: 'Free-text tags drift', kind: 'Problem', add: 'd1 d2 d3 s1 s2 s3', code: 'skos', focus: '7-8', state: 's1:row0 s2:row0 s3:row0',
+        { title: 'Free-text tags drift', alone: true, kind: 'Problem', add: 'd1 d2 d3 s1 s2 s3', code: 'skos', focus: '7-8', state: 's1:row0 s2:row0 s3:row0',
           tags: [['s2', 'one crop, three tags', { dy: -30, tone: 'bad' }]],
           body: `Three documents about the same crop carry three tags. A researcher who filters on "maize" finds one of them, and plans a field trial without the other two.\n\nMore tags make it worse, and so does an LLM that invents its own. You need one identifier for the topic, with all its names attached. The documents are invented. The concepts are from AGROVOC.` },
         { title: 'One concept, many labels', kind: 'Prefer', drop: 's1 s2 s3', add: 'k lab a1 a2 a3', code: 'skos', focus: '6-8,11', state: 'a1:new a2:new a3:new k:found lab:row0:row1:row2',
           body: `SKOS is the W3C vocabulary for glossaries, taxonomies and thesauri. A topic is a **concept** with an identifier.\n\nIt has one preferred label per language and any number of alternatives. Documents link to the concept, so a new name or language touches no document.` },
         { title: 'Broader points upward', kind: 'Concept', drop: 'lab d3', add: 'cont comp b1 b2', code: 'skos', focus: '9', state: 'b1:new b2:new cont:active comp:active',
           body: `\`broader\` arranges concepts into a hierarchy. Read it as "has broader concept", so the arrow runs from the specific topic to the general one.\n\nMany teams load it backwards. Check one pair by hand before you import ten thousand.` },
-        { title: 'Expand a search by hierarchy', kind: 'In practice', code: 'query', focus: '6-7', state: 'comp:found b2:hot b1:hot a1:hot a2:hot d1:found d2:found', run: 'comp cont k d1',
-          body: `Someone asks about _grain_. No document has that tag, but both sit two levels below it. Expand the topic first, then search.\n\nSKOS does **not** declare \`broader\` transitive, so ask for the whole chain. The \`*\` means zero or more steps.` },
-        { title: 'Avoid: topics as classes', kind: 'Avoid', drop: 'k cont comp d2', add: 'kc cc sc ty wr', code: 'cls', focus: '5-7', state: 'wr:new d1:found ty:hot sc:hot',
+        { title: 'Expand a search by hierarchy', near: 'cont', kind: 'In practice', code: 'query', focus: '6-7', state: 'comp:found b2:hot b1:hot a1:hot a2:hot d1:found d2:found', run: 'comp cont k d1',
+          body: `Someone asks about _grain_. No document has that tag, but both sit two levels below it. Expand the topic first, through maize, wheat, rice and the rest, then search.\n\nSKOS does **not** declare \`broader\` transitive, so ask for the whole chain. The \`*\` means zero or more steps.` },
+        { title: 'Avoid: topics as classes', alone: true, kind: 'Avoid', drop: 'k cont comp d2', add: 'kc cc sc ty wr', code: 'cls', focus: '5-7', state: 'wr:new d1:found ty:hot sc:hot',
           tags: [['d1', 'a report is a cereal?', { dy: 72, tone: 'bad' }]],
           body: `If topics become classes, tagging a document means giving it a type. The reasoner then concludes that the report **is** a cereal.\n\nA topic hierarchy says what a text is about. A class hierarchy says what a thing is. Many topic trees also mix parts, places and themes.` },
-        { title: 'Map, do not merge', kind: 'Prefer', drop: 'd1 kc cc', add: 'k cont b1 vk vd x1 x2', move: { k: [-120, 100], cont: [-200, -50] }, code: 'map', focus: '5-7', state: 'x1:new x2:new',
+        { title: 'Map, do not merge', alone: true, kind: 'Prefer', drop: 'd1 kc cc', add: 'k cont b1 vk vd x1 x2', move: { k: [-120, 100], cont: [-200, -50] }, code: 'map', focus: '5-7', state: 'x1:new x2:new',
           body: `The EU's EuroVoc and DBpedia have their own entries for maize. AGROVOC links to both with mapping properties: \`exactMatch\` for the same idea, \`closeMatch\` for a near fit. One search can then reach EU documents too.\n\nAvoid \`owl:sameAs\`. It says both are one resource, so each gets the other's labels, dates and notes. \`exactMatch\` also chains, so use it sparingly.` },
-        { title: 'Start here, not with OWL', kind: 'Rule of thumb', code: 'skos', state: 'k:found cont:active b1:hot',
+        { title: 'Start here, not with OWL', alone: true, kind: 'Rule of thumb', code: 'skos', state: 'k:found cont:active b1:hot',
           body: `For tagging, search, navigation and RAG query expansion, SKOS is often all you need. Domain experts can maintain it without learning logic.\n\nMove to OWL classes when you need to reason about the things themselves, and let the two link to each other.`,
           facts: { title: 'SKOS or classes?', rows: [['What is this about?', 'documents, tags', 'SKOS', true], ['What is this?', 'fields, harvests', 'classes'], ['Same idea elsewhere', 'other vocabularies', 'exactMatch'], ['Same real thing', 'one resource', 'sameAs']] } },
       ],

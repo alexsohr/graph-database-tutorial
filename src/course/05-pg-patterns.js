@@ -103,8 +103,21 @@ RETURN o.id, o.placedAt` },
         old: panel(250, -90, 'what the graph said', ['Apr 5: Retail', 'Apr 9: Professional'], { w: 170 }),
         y: node(-240, -120, '2026'), m: node(-60, -40, 'April'), d: node(120, 40, 'Apr 5'), d2: node(140, -130, 'Apr 6'), i1: node(290, 130, 'Order 88 '), i2: node(310, -50, 'Order 91'), 
         ym: edge('y', 'm', 'HAS'), md: edge('m', 'd', 'HAS'), md2: edge('m', 'd2', 'HAS'), di: edge('i1', 'd', 'ON'), di2: edge('i2', 'd2', 'ON'),
-        ix: panel(-170, 60, 'range index: placedAt', ['2026-04-05  Order 88', '2026-04-06  Order 91', '2026-05-02  Order 97'], { w: 200 }),
+        ix: panel(-170, 60, 'range index: placedAt', ['2026-03-30  Order 80', '2026-04-01  Order 81', '…', '2026-04-05  Order 88', '2026-04-06  Order 91', '…', '2026-04-30  Order 96', '2026-05-02  Order 97'], { w: 200 }),
       },
+      around: `
+        m: Apr 1, Apr 3, Apr 9, Apr 14, Apr 22, Apr 30
+        d: <Order 86, <Order 87, <Order 89
+        d2: <Order 90, <Order 92
+        Apr 1: <Order 81, <Order 82
+        Apr 3: <Order 84
+        Apr 9: <Order 93, <Order 94
+        Apr 14: <Order 95
+        Apr 30: <Order 96
+        Order 81: Client 12
+        Order 84: Client 12
+        Order 93: Client 30
+        Order 95: Client 30`,
       steps: [
         { title: 'The graph only knows today', kind: 'Avoid', add: 's t2 o0', code: 'bad', focus: '2,5', state: 't2:active o0:hot',
           tags: [['s', 'what was it in March?', { dx: 30, dy: 110, tone: 'bad' }]],
@@ -117,10 +130,10 @@ RETURN o.id, o.placedAt` },
           body: `The trading desk wants today's category. A \`CURRENT\` relationship takes it there in one hop, without a date filter.\n\nThe cost: each update writes a new node and moves a pointer. Version only what someone will ask about, because every state you keep makes the graph larger.` },
         { title: 'There are two clocks', kind: 'Watch out', drop: 'v1 v2 ps pt', add: 'fact inc hit old', code: 'good', focus: '7-10', state: 'fact:row0:row1 inc:active old:row0',
           body: `The change was valid from April 1 but typed in on April 9. On April 5 the desk correctly followed the graph and treated order 88 as retail. Without the second date, the desk looks wrong.\n\n**Valid time** is when a fact held. **Transaction time** is when the database learned it. Audits and disputes need both.` },
-        { title: 'Calendar trees', kind: 'Trade-off', drop: 's fact inc old', add: 'y m d d2 i1 i2 ym md md2 di di2', code: 'idx', focus: '4-7', state: 'y:active m:active d:active d2:active', run: 'y m d i1',
+        { title: 'Calendar trees', kind: 'Trade-off', drop: 's fact inc old', add: 'y m d d2 i1 i2 ym md md2 di di2', code: 'idx', focus: '4-7', state: 'y:active m:active d:active d2:active', run: 'y m d i1', near: 'm',
           tags: [['d', 'one hub per day', { dx: -60, dy: 100, tone: 'bad' }]],
-          body: `The regulator also wants every order from April. Older designs link events to year, month and day nodes. A range over April then visits thirty day nodes, and each busy day collects a crowd of links.\n\nTime trees still fit when the period has facts of its own, such as a fiscal quarter with a budget.` },
-        { title: 'An index is usually enough', kind: 'Prefer', drop: 'y m d d2', add: 'ix', move: { i2: [140, -10], i1: [140, 130] }, code: 'idx', focus: '1-2,5-6', state: 'ix:row0:row1 i1:found i2:found',
+          body: `The regulator also wants every order from April. Older designs link events to year, month and day nodes. A range over April then visits thirty day nodes, a few of them shown here, and each busy day collects a crowd of orders.\n\nTime trees still fit when the period has facts of its own, such as a fiscal quarter with a budget.` },
+        { title: 'An index is usually enough', kind: 'Prefer', drop: 'y m d d2', add: 'ix', move: { i2: [140, -10], i1: [140, 130] }, code: 'idx', focus: '1-2,5-6', state: 'ix:row1:row2:row3:row4:row5:row6 i1:found i2:found',
           body: `Store a temporal value on the order and index it. April becomes one range lookup, at any precision, with no extra nodes to maintain.`,
           note: ['Sources differ', 'Neo4j\'s modeling tips suggest separate nodes for dates you filter on. That page does not weigh it against a range index. Profile both on your own data if this query matters.'],
           facts: { title: 'Which time model?', rows: [['One link changes', 'client category', 'interval on edge'], ['Many values change', 'client profile', 'state nodes'], ['Late corrections', 'audit', 'two clocks'], ['Events in a window', 'orders in April', 'index']] } },
@@ -164,22 +177,35 @@ RETURN count(*) AS linked   // 0 means refused` },
         b1: edge('eu', 're', 'PART_OF'), b2: edge('pa', 'eu', 'PART_OF', { at: 0.42 }),
         dup: edge('fr', 'cl', 'PART_OF', { at: 0.4 }), loop: edge('re', 'fr', 'PART_OF', { bend: -120, at: 0.45 }),
       },
+      around: `
+        g: <Asia Pacific
+        cl: <Boston LLC, <Toronto Ltd, <Chicago LLC
+        op: <Austin LLC, <Denver LLC, Loan 171
+        Asia Pacific: <Tokyo KK, <Singapore Pte, <Sydney Pty
+        Tokyo KK: <Osaka KK, Loan 162
+        Singapore Pte: <Jakarta PT, Swap 230
+        le: Loan 114, Swap 207, Repo 31
+        fr: Bond 62, Loan 140
+        Boston LLC: Loan 155
+        Toronto Ltd: Bond 70
+        Loan 140: Guarantee 9
+        Loan 171: Guarantee 9`,
       steps: [
         { title: 'Levels as columns', kind: 'Avoid', add: 'p p2 p3', code: 'bad', focus: '2-4', state: 'p:row1 p2:row1 p3:row1:row2',
           tags: [['p3', 'one new level, every row changes', { dx: -20, dy: 185, tone: 'bad' }]],
           body: `A large trading group is about to fail. Your risk officer asks: how much does its Europe arm owe us, with every company under it? The records carry \`level1\` to \`level3\`.\n\nThen the group puts "EU Holding" in between. Each company below needs an update and every query needs another \`OR\`. The names are invented and amounts are in millions.` },
         { title: 'One edge per parent', kind: 'Prefer', drop: 'p p2 p3', add: 'g re cl pa le fr op a1 a2 a3 a4 a5 a6', code: 'good', focus: '1-2', state: 'a3:new a4:new a5:new a1:new a2:new a6:new',
-          body: `Make every company a node and link each one to its direct parent with \`PART_OF\`. No company knows its depth. LEI records do the same: a company reports its direct and its ultimate parent.\n\nPoint the arrow from child to parent. A child usually has one parent and a parent has many children, so writes touch the small side.` },
+          body: `Make every company a node and link each one to its direct parent with \`PART_OF\`. No company knows its depth. LEI records do the same: a company reports its direct and its ultimate parent. The small discs are the group's other companies, and the loans and trades behind the amounts.\n\nPoint the arrow from child to parent. A child usually has one parent and a parent has many children, so writes touch the small side.` },
         { title: 'Roll up with one pattern', kind: 'Prefer', code: 'good', focus: '1-4', state: 're:found pa:active le:active fr:active a3:hot a4:hot a5:hot g:out cl:out op:out a1:out a2:out a6:out', run: 're pa le',
           tags: [['re', '40 + 25 = 65', { dx: -90, dy: -50, tone: 'accent' }]],
-          body: `Start at Europe and follow \`PART_OF\` backwards, zero to twenty times. Zero includes Europe itself. The risk officer gets one number: 65 million.\n\nThe pattern is the same for one company, a region or the whole group. Keep the upper bound: it stops a runaway query on bad data.` },
+          body: `Start at Europe and follow \`PART_OF\` backwards, zero to twenty times. Zero includes Europe itself. The risk officer gets one number: 65 million. The other regions are never read.\n\nThe pattern is the same for one company, a region or the whole group. Keep the upper bound: it stops a runaway query on bad data.` },
         { title: 'A reorg is one move', kind: 'Payoff', drop: 'a3', add: 'eu b1 b2', code: 'good', state: 'eu:found b1:new b2:new pa:active',
           body: `Insert EU Holding, link it to Europe, and move Securities below it. Two new edges and one deleted.\n\nLondon and Paris were not touched, and the exposure query returns the right total without an edit. Branches of different depth are fine too.` },
         { title: 'Two parents, counted twice', kind: 'Watch out', add: 'dup', code: 'good', focus: '3', state: 'fr:active dup:hot a5:hot b2:hot b1:hot a1:hot a2:hot g:found', run: 'fr cl g',
           tags: [['fr', 'two paths up to Holdings', { dx: 120, dy: 85, tone: 'accent' }]],
           body: `Paris SA is a joint venture, so Americas owns part of it too. From Holdings there are now two paths to it, and a plain sum counts its 25 million twice.\n\n\`DISTINCT\` on the company fixes the total. If the business wants the amount split, put a share on each edge and multiply along the path.` },
         { title: 'Loops break the meaning', kind: 'Avoid', drop: 'dup', add: 'loop', code: 'guard', focus: '3-5', state: 'loop:hot a5:hot b2:hot b1:hot re:active fr:active pa:active eu:active', run: 're fr pa eu re',
-          body: `A bad import makes Europe part of Paris SA. Now everything is above and below everything else, and the exposure figures are nonsense.\n\nCypher does not hang, because a path never reuses a relationship. It returns wrong totals. Check for a path back before you add a parent.` },
+          body: `A bad import makes Europe part of Paris SA. Now every company in the loop is above and below the others, and the exposure figures are nonsense.\n\nCypher does not hang, because a path never reuses a relationship. It returns wrong totals. Check for a path back before you add a parent.` },
         { title: 'Precompute only when measured', kind: 'Rule of thumb', drop: 'loop', code: 'good', state: 're:active eu:active pa:active le:active fr:active b1:hot b2:hot a4:hot a5:hot',
           body: `If a deep rollup runs thousands of times a minute, store totals or ancestor links as derived data and rebuild them on change. Start without them.`,
           facts: { title: 'Hierarchy choices', rows: [['Depth varies', 'company groups', 'parent edges'], ['Two parents', 'joint venture', 'DISTINCT'], ['Hot rollup', 'dashboards', 'derived total'], ['Fixed 2 levels', 'country, city', 'property is fine']] } },
@@ -228,11 +254,25 @@ WHERE NOT EXISTS {
         i1: edge('se', 'pr', 'IN'), i2: edge('pr', 'fo', 'IN'), i3: edge('fo', 'org', 'IN'),
         hd: edge('onc', 'de', 'HAS'), od: edge('de', 'pr', 'ON'),
       },
+      around: `
+        onc: <Engineer 9, <Engineer 14
+        plat: <Engineer 9, <Engineer 5, <sre
+        sre: <Engineer 21, <Engineer 22
+        ana: Laptop 88
+        fo: <search, <catalog, <shared-net
+        pr: <orders-db, <payment-queue, <logs-bucket
+        org: <dev folder, <sandbox
+        dev folder: <demo-app, <test-data
+        search: <search-index
+        catalog: <image-bucket, <catalog-db
+        se: KMS key 3
+        orders-db: KMS key 3
+        Engineer 14: Laptop 91`,
       steps: [
-        { title: 'A question every audit asks', kind: 'Concept', add: 'ana se', code: 'good', focus: '1-2', state: 'ana:active se:active',
+        { title: 'A question every audit asks', kind: 'Concept', alone: true, add: 'ana se', code: 'good', focus: '1-2', state: 'ana:active se:active',
           tags: [['ana', 'can they read this secret?', { dx: 60, dy: -50, tone: 'quiet' }]],
           body: `An auditor asks: can this contractor read the production database secret, and why? No single record holds the answer.\n\nIt depends on their groups, the roles those groups hold, where the roles were granted, and what the secret inherits. That is a path question, and Zanzibar answers the same kind for Google. The cloud estate here is an example.` },
-        { title: 'The nightly answer table', kind: 'Avoid', add: 'ben can can2', code: 'bad', focus: '1-4', state: 'can:hot can2:hot',
+        { title: 'The nightly answer table', kind: 'Avoid', alone: true, add: 'ben can can2', code: 'bad', focus: '1-4', state: 'can:hot can2:hot',
           tags: [['ben', 'left the company at noon', { dx: 60, dy: 85, tone: 'bad' }]],
           body: `A tempting shortcut is to compute every user and resource pair at night and store \`CAN_READ\`.\n\nIt is stale by lunch: someone who left at noon can still read the secret until the next run. It grows with users times resources, and it cannot say **why** access exists. When the auditor asks which grant to remove, you have nothing to show.` },
         { title: 'Store what was granted', kind: 'Prefer', drop: 'ben can can2', add: 'onc plat m1 m2', code: 'good', focus: '3', state: 'm1:new m2:new', run: 'ana onc plat',
@@ -240,7 +280,7 @@ WHERE NOT EXISTS {
         { title: 'A grant ties three things', kind: 'Prefer', add: 'al role fo h g on', code: 'good', focus: '4,6-7', state: 'al:found h:new g:new on:new',
           body: `A grant says **who** gets **which role** on **what scope**. Three participants means an intermediate node, here called \`Allow\`.\n\nKeep the same shape as your cloud: AWS policies, Azure role assignments and Google Cloud bindings all load into it, each with its own details.` },
         { title: 'Resources inherit downwards', kind: 'Inheritance', add: 'org pr se i1 i2 i3', code: 'good', focus: '3-5', state: 'ana:active m1:hot m2:hot h:hot al:found on:hot i2:hot i1:hot se:found org:out i3:out', run: 'ana onc plat al fo pr se',
-          body: `The role was granted on a folder. The secret sits in a project inside that folder and inherits the grant. Nobody ever gave the contractor this secret by name.\n\nThe query climbs from the user and from the secret, and both sides meet at the scope. Google Cloud, for example, resolves allow policies down its hierarchy this way.` },
+          body: `The role was granted on a folder. The secret sits in a project inside that folder and inherits the grant. So does everything else in the folder. Nobody ever gave the contractor this secret by name.\n\nThe query climbs from the user and from the secret, and both sides meet at the scope. Google Cloud, for example, resolves allow policies down its hierarchy this way.` },
         { title: 'Then look for a deny', kind: 'Fix', add: 'de hd od', code: 'deny', focus: '2-8', state: 'de:found hd:hot od:hot al:out h:out on:out g:out role:out se:active', run: 'onc de pr se',
           body: `An allow path is half the answer. In AWS an explicit deny overrides an allow, and Google Cloud checks deny policies first.\n\nHere \`on-call\` is denied on the project, so the contractor cannot read the secret. A tool that shows only allow paths would send the auditor after access that does not exist.` },
         { title: 'The path is the evidence', kind: 'Rule of thumb', code: 'good', focus: '8', state: 'ana:active onc:active plat:active al:active fo:active pr:active se:active de:active',
@@ -292,23 +332,37 @@ CALL gds.nodeSimilarity.write('shared', {
         m1: edge('a1', 'a2', 'SIMILAR', { arrow: false }), m2: edge('a1', 'a3', 'SIMILAR', { arrow: false }), m3: edge('a2', 'a3', 'SIMILAR', { arrow: false }),
         cs: panel(220, 80, 'case 512: evidence', ['101, 102: PO box 118', '101, 103: device 7f3', '102, 103: phone 0199'], { w: 190 }),
       },
+      around: `
+        a1: Email 101, Merchant 8, Branch 3
+        a2: Email 102, Merchant 21
+        a3: Email 103, Branch 5
+        Merchant 8: <acct 130, <acct 134, <acct 147
+        acct 130: device 2c1
+        Merchant 21: <acct 152
+        acct 152: phone 0142
+        Branch 5: <acct 160
+        ip: <acct 222, <acct 223, <acct 224, <acct 225, <acct 226, <acct 227, <acct 228, <acct 229
+        b1: phone 0177
+        b2: device 9d4
+        acct 224: Email 224
+        acct 226: device 5e8`,
       steps: [
-        { title: 'Each account looks clean', kind: 'Avoid', add: 'a1 a2 a3 tb', code: 'bad', state: 'tb:row0:row1:row2',
+        { title: 'Each account looks clean', kind: 'Avoid', alone: true, add: 'a1 a2 a3 tb', code: 'bad', state: 'tb:row0:row1:row2',
           tags: [['a2', 'scored one at a time', { dx: 0, dy: -70, tone: 'bad' }]],
           body: `A bank's fraud analyst looks at three new credit card accounts. Each has a plausible name and a good credit score, so a model that scores accounts one by one passes them all. The bank finds out when nobody repays.\n\nWhat gives them away is between the accounts, and a table of accounts has no column for it. These accounts are invented.` },
         { title: 'Make identifiers into nodes', kind: 'Prefer', drop: 'tb', add: 'dv cd ph u1 u2 u3 u4 u5 u6', code: 'good', focus: '3-4', state: 'dv:active cd:active ph:active',
-          body: `Turn the mailing address, device and phone into nodes and link each account that used them.\n\nNormalise values before you load them, for example one address format. "PO Box 118" and "P.O. Box 118" would be two nodes, and the link you were looking for never appears.` },
+          body: `Turn the mailing address, device and phone into nodes and link each account that used them. The small discs are ordinary background: emails, merchants, branches, other customers.\n\nNormalise values before you load them, for example one address format. "PO Box 118" and "P.O. Box 118" would be two nodes, and the link you were looking for never appears.` },
         { title: 'The ring closes', kind: 'Pattern', code: 'good', focus: '3-8', state: 'a1:found a2:found a3:found u1:hot u2:hot u3:hot u4:hot u5:hot u6:hot', run: 'a1 dv a2 ph a3 cd a1',
           body: `Account 101 shares a PO box with 102, which shares a phone with 103, which shares a device with 101. The bead comes back to where it started.\n\nNo pair is alarming alone. A closed loop through different kinds of identifier rarely happens by accident.` },
-        { title: 'Common values link everyone', kind: 'Avoid', add: 'ip b1 b2 x1 x2 x3', code: 'bad', focus: '1-3', state: 'ip:active x1:hot x2:hot x3:hot b1:active b2:active', run: 'b1 ip a2',
+        { title: 'Common values link everyone', kind: 'Avoid', add: 'ip b1 b2 x1 x2 x3', code: 'bad', focus: '1-3', state: 'ip:active x1:hot x2:hot x3:hot b1:active b2:active', run: 'b1 ip a2', near: 'ip',
           tags: [['b1', 'innocent coworkers', { dx: -30, dy: 105, tone: 'bad' }]],
           body: `Now add the IP address. Everyone behind the same office gateway shares it, so honest customers join the ring and get their cards blocked.\n\nMobile carriers, public wifi and a placeholder phone like 0000000 do the same. One such node can fuse thousands of accounts into a single "ring".` },
         { title: 'Count sharers before linking', kind: 'Fix', drop: 'b1 b2', code: 'good', focus: '1-2,6-7', state: 'ip:out x1:out dv:found cd:found ph:found a1:active a2:active a3:active',
           tags: [['ip', '2,300 accounts: ignored', { dx: 40, dy: 100, tone: 'good' }]],
           body: `An identifier shared by three accounts is evidence. One shared by thousands is background. Skip identifiers above a limit, and ask for more than one shared item when the signal is weak.\n\nChoose both limits by testing on confirmed cases.` },
-        { title: 'Project to account links', kind: 'Scale up', drop: 'dv cd ph ip', add: 'm1 m2 m3', code: 'gds', focus: '1-9', state: 'm1:new m2:new m3:new a1:found a2:found a3:found',
+        { title: 'Project to account links', kind: 'Scale up', alone: true, drop: 'dv cd ph ip', add: 'm1 m2 m3', code: 'gds', focus: '1-9', state: 'm1:new m2:new m3:new a1:found a2:found a3:found',
           body: `For the bank's whole card portfolio, turn "both use X" into a direct \`SIMILAR\` link with a score. This is a **projection**: two kinds of node become one.\n\nThen find connected groups. Filter the common identifiers **before** this step, or their noise is baked in.` },
-        { title: 'Keep the evidence', kind: 'Rule of thumb', add: 'cs', code: 'good', focus: '5-7', state: 'cs:row0:row1:row2 m1:hot m2:hot m3:hot',
+        { title: 'Keep the evidence', kind: 'Rule of thumb', alone: true, add: 'cs', code: 'good', focus: '5-7', state: 'cs:row0:row1:row2 m1:hot m2:hot m3:hot',
           body: `A score of 0.8 convinces nobody. Give the analyst the shared items behind it. Families also share addresses and devices, so a ring opens a case and a person decides.`,
           facts: { title: 'How much is a link worth?', rows: [['Device, card', 'few sharers', 'strong'], ['Phone, address', 'households', 'medium'], ['IP, user agent', 'many sharers', 'weak'], ['Placeholder value', '0000000', 'drop']] } },
       ],
@@ -337,7 +391,7 @@ FOR ()-[r:RAISED_IN]-() ON (r.region, r.at);
 
 MATCH (a:Alert)-[r:RAISED_IN]->(:Region)
 WHERE r.region = 'eu-west-1'
-  AND r.at >= $from
+  AND r.at >= $from AND r.at < $to
 RETURN a
 // check with PROFILE: an index seek on r` },
         guard: { title: 'Guard', tab: 'Guard', lang: 'cypher', src: `
@@ -355,24 +409,34 @@ RETURN x.name, collect(other.name)` },
         p1: panel(-275, -5, 'on each service', ['region: eu-west-1', '(indexed)'], { w: 150 }),
         hub2: node(-260, -10, 'eu-west-1 ', { badge: '1 link per day' }), d1: node(10, -110, 'Apr 5'), d2: node(10, 100, 'Apr 6'), o1: edge('d1', 'hub2', 'OF'), o2: edge('d2', 'hub2', 'OF'),
         b1: edge('a1', 'd1', 'ON_DAY'), b2: edge('a2', 'd1', 'ON_DAY'), b3: edge('a3', 'd2', 'ON_DAY'),
-        ix: panel(-10, 165, 'index on RAISED_IN (region, at)', ['eu-west-1, Apr 5  →  disk full', 'eu-west-1, Apr 5  →  API slow', 'eu-west-1, Apr 6  →  cert expired'], { w: 245 }),
+        ix: panel(-10, 165, 'index on RAISED_IN (region, at)', ['eu-west-1, Apr 5  →  disk full', 'eu-west-1, Apr 5  →  API slow', 'eu-west-1, Apr 5  →  queue lag', 'eu-west-1, Apr 5  →  pod restart', 'eu-west-1, Apr 6  →  cert expired', '… and many more'], { w: 245 }),
       },
+      around: `
+        hub: <billing, <login, <catalog, <orders-queue, <image-bucket, <host-17, <host-22, <host-31, <users-db, <gateway, <reports
+        s1: orders-queue, Team Shop
+        billing: orders-queue, Team Shop
+        login: users-db
+        catalog: image-bucket, host-22
+        s2: search-index
+        reports: users-db
+        d1: <queue lag, <pod restart
+        d2: <high CPU, <low memory`,
       steps: [
-        { title: 'One region, two million links', kind: 'Avoid', add: 'hub s1 s2 db a1 a2 a3 e1 e2 e3 e4 e5 e6', code: 'bad', focus: '1-2', state: 'hub:active e1:hot e2:hot e3:hot e4:hot e5:hot e6:hot',
+        { title: 'One region, two million links', kind: 'Avoid', add: 'hub s1 s2 db a1 a2 a3 e1 e2 e3 e4 e5 e6', code: 'bad', focus: '1-2', state: 'hub:active e1:hot e2:hot e3:hot e4:hot e5:hot e6:hot', near: 'hub',
           body: `In a cloud estate, the celebrity is the region. Every service, database and alert links to it with \`IN\`. It is a **supernode**: a node with far more relationships than the rest.\n\nDuring an outage the on-call engineer asks for "alerts today in eu-west-1". The query opens all two million links to find a few hundred, and the engineer waits. Here are five repairs, cheapest first. The numbers are an example.` },
         { title: 'Name the type and direction', kind: 'Fix 1', drop: 'e1 e2 e3 e4 e5 e6', add: 't1 t2 t3 t4 t5 t6', code: 'good', state: 't4:hot t5:hot t6:hot a1:active a2:active a3:active t1:out t2:out t3:out s1:out s2:out db:out',
           body: `Split \`IN\` by meaning and always write the type and the arrow. Neo4j's block format keeps a dense node's relationships sorted by type and direction, so a query can skip the rest.\n\nThis helps when types divide the crowd. If all links are alerts, go on.`,
           note: ['Both ends known?', '`USING JOIN ON hub` asks the planner to come in from each end and meet at the hub. Use it only when `PROFILE` proves it helps.'] },
-        { title: 'Does it need to be a node?', kind: 'Fix 2', drop: 't1 t2 s2 db', add: 'p1', move: { s1: [-275, -125] }, code: 'bad', state: 'p1:row0:row1 s1:active',
+        { title: 'Does it need to be a node?', kind: 'Fix 2', alone: true, drop: 't1 t2 s2 db', add: 'p1', move: { s1: [-275, -125] }, code: 'bad', state: 'p1:row0:row1 s1:active',
           body: `Services only ever filter on region. Nobody travels through it from service to service. Store \`region\` as an indexed property and delete those links.\n\nThis suits small sets of categories: status, country, currency. You lose the node as a meeting point, so check that no query uses it.` },
-        { title: 'Split the hub into buckets', kind: 'Fix 3', drop: 's1 p1 hub t3 t4 t5 t6', add: 'hub2 d1 d2 o1 o2 b1 b2 b3', code: 'good', focus: '2-3', state: 'd1:found o1:hot b1:hot b2:hot a1:active a2:active d2:out o2:out b3:out a3:out', run: 'hub2 d1 a1',
+        { title: 'Split the hub into buckets', kind: 'Fix 3', drop: 's1 p1 hub t3 t4 t5 t6', add: 'hub2 d1 d2 o1 o2 b1 b2 b3', code: 'good', focus: '2-3', state: 'd1:found o1:hot b1:hot b2:hot a1:active a2:active d2:out o2:out b3:out a3:out', run: 'hub2 d1 a1', near: 'd1',
           note: ['Outdated advice', 'Older guides clone a hub to avoid write locks. Current Neo4j versions do not lock a dense node exclusively when you `CREATE` links, though a `MERGE` that adds one still does. Bucket for **reads** first.'],
           body: `Put a layer between: one node per region and day. The region now has one link per day, and each day holds only its own alerts. The on-call engineer opens today and nothing else.\n\nBucket by what queries filter on. A bucket by day does not help a query that asks for severity.` },
-        { title: 'Index the relationship', kind: 'Fix 4', drop: 'hub2 d1 d2', add: 'hub t4 t5 t6 ix', move: { hub: [-120, -60] }, code: 'idx', focus: '1-2,5-6', state: 'ix:row0:row1 a1:found a2:found hub:out t4:out t5:out t6:out',
+        { title: 'Index the relationship', kind: 'Fix 4', drop: 'hub2 d1 d2', add: 'hub t4 t5 t6 ix', move: { hub: [-120, -60] }, code: 'idx', focus: '1-2,5-6', state: 'ix:row0:row1:row2:row3 a1:found a2:found hub:out t4:out t5:out t6:out',
           body: `Keep the model and copy the filter values onto the relationship. The query starts at the matching relationships and never opens the hub.\n\nIn Neo4j such an index covers the whole type, across all regions. So put the region in the index as well as the time.` },
-        { title: 'Stop at the hub', kind: 'Fix 5', drop: 'a1 a2 a3 ix', add: 's1 s2 db t1 t2 t3', move: { hub: [40, -10], s1: [-240, -110], s2: [-240, 110], db: [280, 90] }, code: 'guard', focus: '2', state: 'hub:out s1:active t1:hot t2:out t3:out s2:out db:out',
+        { title: 'Stop at the hub', kind: 'Fix 5', drop: 'a1 a2 a3 ix', add: 's1 s2 db t1 t2 t3', move: { hub: [40, -10], s1: [-240, -110], s2: [-240, 110], db: [280, 90] }, code: 'guard', focus: '2', near: 's1', state: 'hub:out s1:active t1:hot t2:out t3:out s2:out db:out',
           tags: [['hub', 'too common to follow', { dx: 60, dy: -75, tone: 'good' }]],
-          body: `"What is related to checkout?" should not pass through a region that everything shares. The answer would be the whole estate.\n\nCheck the number of links before you expand, and skip nodes above a limit. Agents that explore a graph freely need this most.` },
+          body: `"What is related to checkout?" should not pass through a region that everything shares. The answer would be the whole estate. Skip the region, and what remains is useful: billing uses the same queue and team.\n\nCheck the number of links before you expand, and skip nodes above a limit. Agents that explore a graph freely need this most.` },
         { title: 'Pick by how you read it', kind: 'Rule of thumb', code: 'good', state: 'hub:active s1:active s2:active db:active',
           body: `Change the query first, the model second. Twitter did not remove its celebrities. It changed when their links are followed. Buckets and copied values cost extra writes and can drift, so add them for a measured problem.\n\nFinding supernodes before they hurt is covered in the anti-patterns chapter.`,
           facts: { title: 'Choose the repair', rows: [['Mixed link types', 'type, direction', 'fix 1'], ['Only a filter', 'indexed property', 'fix 2'], ['Always one slice', 'buckets', 'fix 3'], ['Range on the link', 'edge index', 'fix 4'], ['Noise in paths', 'degree guard', 'fix 5']] } },
@@ -414,15 +478,22 @@ FOR ()-[r]-() WHERE r.tenantId = 'northbank'
 TO northbank_reader` },
       },
       scene: {
-        A: slab(-195, 40, 'TENANT NORTH BANK', { a: 270 }), B: slab(195, 40, 'TENANT CITY CLINIC', { a: 270 }),
-        c1: node(-290, -4, 'Bank deal'), c2: node(275, 77, 'Clinic deal'),
+        A: slab(-195, 40, 'TENANT NORTH BANK', { a: 250, b: 170 }), B: slab(195, 40, 'TENANT CITY CLINIC', { a: 250, b: 170 }),
+        c1: node(-270, 5, 'Bank deal', { r: 34, fs: 11 }), c2: node(262, 71, 'Clinic deal', { r: 34, fs: 11 }),
         v: node(0, -130, 'Stripe'), w1: edge('c1', 'v', 'WITH'), w2: edge('c2', 'v', 'WITH'),
-        va: node(-109, 80, 'Stripe '), vb: node(109, 0, 'Stripe  '), x1: edge('c1', 'va', 'WITH', { at: 0.48 }), x2: edge('c2', 'vb', 'WITH', { at: 0.48 }),
+        va: node(-128, 71, 'Stripe ', { r: 30, fs: 11 }), vb: node(120, 5, 'Stripe  ', { r: 30, fs: 11 }), x1: edge('c1', 'va', 'WITH', { at: 0.48 }), x2: edge('c2', 'vb', 'WITH', { at: 0.48 }),
         cat: panel(0, -140, 'catalog (outside the graph)', ['vendor-88: Stripe, US'], { w: 210 }),
         ro: panel(-10, -140, 'role: northbank_reader', ['GRANT where tenantId = northbank', 'no DENY rules'], { w: 250 }),
         lost: node(0, 190, 'Invoice', { badge: 'no tenantId' }),
         dbs: panel(0, -140, 'one database per tenant', ['bank: own keys, own backup', 'clinic: own keys, own backup'], { w: 230 }),
       },
+      around: `
+        @A: Legal, Lease, Lessor, Audit
+        @B: Ward 3, Lab deal, Lab, Audit#2
+        c1: Legal, <Audit
+        Lease: Legal, Lessor
+        c2: Ward 3, <Audit#2
+        Lab deal: Ward 3, Lab`,
       steps: [
         { title: 'Two customers, one graph', kind: 'Situation', add: 'A B c1 c2', code: 'bad', focus: '1', state: 'c1:active',
           body: `Your contract assistant serves many companies from one graph. North Bank and City Clinic, both invented, are two of them. Each node carries a \`tenantId\` and each query filters on it.\n\nIn SQL that habit mostly works, because a row only appears if you ask for its table. A graph has another way in: the relationships.` },

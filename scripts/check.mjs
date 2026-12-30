@@ -3,6 +3,7 @@ import { readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { stateAt, tagBox, geometry } from '../src/scene.js';
+import { layout, parse } from '../src/around.js';
 import { lineSet } from '../src/text.js';
 const { dims, outline, anchor, textW, overhang } = geometry;
 const only = process.argv.slice(2);
@@ -31,6 +32,12 @@ for (const file of files) {
     if (!l.sources?.length || l.sources.some((s) => !/^https:/.test(s[1]))) bad('needs sources as [label, https url]');
     const r = l.real; if (!r?.name || !r.text || !/^https:/.test(r.source?.[1] || '')) bad('needs real: { name, text, source: [label, https url] }, a documented case');
     else { if (words(r.text) > 60) bad(`real.text is ${words(r.text)} words, max 60`); if (r.name.length > 40) bad(`real.name too long (${r.name.length} > 40)`); if (/—/.test(r.text)) bad('real.text contains an em dash'); if (reals.has(r.text)) bad('real.text repeats another lesson'); reals.add(r.text); }
+    if (l.around) { // the wider graph: every hub known, every name placed
+      const { names, links } = parse(l), { missing } = layout(l);
+      for (const [hub] of links) if (!ids[hub] && !names.has(hub)) bad(`around: unknown hub "${hub}"`);
+      for (const k of missing) bad(`around: no room for "${k}"`);
+      for (const k of names.keys()) if (k.length > 18) bad(`around: "${k}" too long (max 18)`);
+    }
     l.steps.forEach((s, n) => {
       steps++; const at = `step ${n + 1}: `, sbad = (m) => bad(at + m);
       for (const k of ['title', 'kind', 'body']) if (!s[k]) sbad(`missing ${k}`);
@@ -38,6 +45,7 @@ for (const file of files) {
       if (words(s.body || '') > 85) sbad(`body is ${words(s.body)} words, max 85`);
       if (/—/.test(JSON.stringify(s))) sbad('contains an em dash');
       const known = (k) => ids[k] || sbad(`unknown actor "${k}"`);
+      if (s.near) { const small = parse(l).names; s.near.trim().split(/\s+/).forEach((k) => ids[k] || small.has(k) || sbad(`near: unknown "${k}"`)); }
       [s.add, s.drop, s.run].forEach((x) => x && x.trim().split(/\s+/).forEach(known)); Object.keys(s.move || {}).forEach(known);
       if (s.code && !l.code?.[s.code]) sbad(`unknown code tab ${s.code}`);
       const src = l.code?.[s.code || Object.keys(l.code || {})[0]]; if (s.focus && src) { const len = src.src.replace(/^\n|\s+$/g, '').split('\n').length; for (const i of lineSet(s.focus)) if (!(i >= 1 && i <= len)) sbad(`focus line ${i} outside 1-${len}`); }

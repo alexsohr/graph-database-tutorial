@@ -36,10 +36,21 @@ WHERE {
         e1: edge('svc', 'comp', 'awardedTo'), e2: edge('cust', 'svc', 'awards'), e3: edge('svc', 'team', 'coversLot'), e4: edge('chg', 'svc', 'decided'),
         rota: node(-140, 150, 'Tender'), ana: node(-300, 90, 'Bidder'), e5: edge('team', 'rota', 'receivedTender'), e6: edge('rota', 'ana', 'submittedBy'),
       },
+      around: `
+        x1: RegionLevel, Country, PostalCode, TimeZone
+        x2: FormVersion, FormField, FormStatus
+        x3: TimeZone, ReceiptDate, PrintDate
+        x4: NoticeNumber, NoticeStatus, PageCount, Attachment, FormVersion
+        x5: Street, Town, PostalCode, FaxNumber
+        x6: LanguageCode, Translation, Alphabet
+        Town: Country
+        Attachment: FileType, FileSize
+        Translation: Attachment
+        NoticeStatus: StatusCode`,
       steps: [
         { title: 'Avoid: start from the source', kind: 'Avoid', add: 'src x1 x2 x3 x4 x5 x6', code: 'cq', state: 'src:row1:row2:row3:row4',
           tags: [['x4', 'who is this for?', { dy: 74, tone: 'bad' }]],
-          body: `Picture a team that turns its export of tender notices into an ontology, one class per column group. After three months it has 90 classes.\n\nThen a journalist asks how many companies competed for a contract, and the model cannot say. It copied how one system stores data, and nobody had written down what it was for.` },
+          body: `Picture a team that turns its export of tender notices into an ontology, one class per column group. After three months it has 90 classes, and these are only some of them.\n\nThen a journalist asks how many companies competed for a contract, and the model cannot say. It copied how one system stores data, and nobody had written down what it was for.` },
         { title: 'Prefer: write the questions first', kind: 'Prefer', drop: 'src x1 x2 x3 x4 x5 x6', add: 'q w1 w2 w3 k1 k2 k3', move: { q: [0, -10] }, code: 'cq', focus: '1-5,7', state: 'q:row0:row1:row2:row3',
           body: `**Competency questions** are the questions the finished ontology must be able to answer. Collect them from the people who will use it, in their words.\n\nAsk journalists, auditors and analysts, not modellers. A short list is enough to start. Write down what is out of scope too.` },
         { title: 'Nouns and verbs become the model', kind: 'Method', drop: 'w1 w2 w3', add: 'comp svc cust e1 e2', move: { q: [-215, -60] }, code: 'cq', focus: '1-3', state: 'q:row0:row1 e1:new e2:new comp:active svc:active cust:active',
@@ -102,8 +113,21 @@ dcat:Dataset rdfs:subClassOf ex:DataFile .` },
         std: panel(-200, -30, 'Already defined', ['PROV-O: who made what', 'ORG: teams, posts, roles', 'SKOS: topics and labels', 'DCAT: datasets, catalogs', 'Dublin Core: title, date'], { w: 200 }),
         yours: panel(150, -60, 'Only yours', ['AirDataset', 'stationCount', 'sensor calibration'], { w: 150 }), app: node(150, 110, 'Your ontology'), u1: edge('app', 'std', 'refers to'), u2: edge('app', 'yours', 'defines'),
         sev: node(-60, -140, '42'), h1: edge('rb', 'sev', 'dcat:stationCount'), h2: edge('rb', 'sev', 'ex:stationCount'),
-        big: slab(170, 0, 'W3C sensor ontology', { a: 230, b: 220 }), i1: node(75, -5, 'Sensor'), i2: node(185, -50, 'Deployment'), i3: node(210, 45, 'System'), mine: node(-190, 20, 'Your ontology'), imp: edge('mine', 'i1', 'owl:imports'), im2: edge('mine', 'i1', 'owl:imports'), repo: panel(130, 115, 'In your repository', ['only the classes used', 'version pinned', 'license noted'], { w: 180 }),
+        i1: node(75, -5, 'Sensor'), i2: node(185, -50, 'Deployment'), i3: node(210, 45, 'System'), mine: node(-190, 20, 'Your ontology'), imp: edge('mine', 'i1', 'owl:imports'), im2: edge('mine', 'i1', 'owl:imports'), repo: panel(130, 115, 'In your repository', ['only the classes used', 'version pinned', 'license noted'], { w: 180 }),
       },
+      around: `
+        i1: Observation, Stimulus, ObservableProperty, Platform
+        i2: Platform
+        i3: Platform, Procedure, <Actuator, <Sampler
+        Observation: Result, FeatureOfInterest, ObservableProperty, Procedure
+        Procedure: Input, Output
+        Actuator: Actuation, ActuatableProperty
+        Actuation: Result
+        Sampler: Sampling
+        Sampling: Sample
+        Sample: FeatureOfInterest
+        ObservableProperty: Property
+        ActuatableProperty: Property`,
       steps: [
         { title: 'Avoid: private words for all of it', kind: 'Avoid', add: 'rb k8 pm sre b1 b2 b3 tool t1', code: 'bad', focus: '4-7', state: 'b1:hot b2:hot b3:hot t1:out tool:out',
           tags: [['tool', 'cannot read ex: terms', { dy: -46, tone: 'bad' }]],
@@ -115,13 +139,13 @@ dcat:Dataset rdfs:subClassOf ex:DataFile .` },
         { title: 'Avoid: adding to their namespace', kind: 'Avoid', drop: 'h2 tool', add: 'h1', code: 'hijack', focus: '3,6', state: 'h1:hot sev:found g1:out g2:out g3:out',
           tags: [['sev', 'not in DCAT', { dx: 110, dy: 10, tone: 'bad' }]],
           body: `\`dcat:stationCount\` looks official, but DCAT defines no such term. Anyone who looks it up finds nothing.\n\nChanging a shared class is worse. Line 6 makes every DCAT dataset in your store one of your data files. Define new terms only in a namespace you control.` },
-        { title: 'Avoid: importing everything', kind: 'Avoid', drop: 'rb k8 pm sre sev', add: 'big i1 i2 i3 mine imp', code: 'good', state: 'imp:hot i1:active i2:active i3:active mine:found',
+        { title: 'Avoid: importing everything', near: 'i1 i2 i3', kind: 'Avoid', drop: 'rb k8 pm sre sev', add: 'i1 i2 i3 mine imp', code: 'good', state: 'imp:hot i1:active i2:active i3:active mine:found',
           tags: [['i2', 'all its axioms come too', { dy: -70, tone: 'bad' }]],
-          body: `Now you want one more shared class, \`Sensor\`. \`owl:imports\` brings in the whole sensor ontology, and everything **that** imports. You wanted one class and got every axiom behind it, plus slower reasoning.\n\nReferring to a term's address does not import anything. Often that is enough.` },
-        { title: 'Import on purpose', kind: 'Prefer', drop: 'i2 i3 imp big', add: 'im2 repo', move: { i1: [130, -40] }, code: 'good', focus: '7', state: 'im2:new i1:found mine:active repo:row0:row1:row2',
+          body: `Now you want one more shared class, \`Sensor\`. \`owl:imports\` brings in the whole sensor ontology, and everything **that** imports. You wanted one class and got everything drawn here, with every axiom behind it, plus slower reasoning.\n\nReferring to a term's address does not import anything. Often that is enough.` },
+        { title: 'Import on purpose', alone: true, kind: 'Prefer', drop: 'i2 i3 imp', add: 'im2 repo', move: { i1: [130, -40] }, code: 'good', focus: '7', state: 'im2:new i1:found mine:active repo:row0:row1:row2',
           tags: [['i1', 'pinned extract', { dy: 74, tone: 'good' }]],
           body: `If you need the axioms, extract the few you use, pin the version and keep a copy in your repository. Treat it like any third-party dependency.\n\nWhen meanings only roughly match, choose the weaker link. \`subClassOf\` claims less than \`equivalentClass\`.` },
-        { title: 'Is this vocabulary worth using?', kind: 'Rule of thumb', code: 'good', state: 'i1:active mine:active', run: 'mine i1',
+        { title: 'Is this vocabulary worth using?', alone: true, kind: 'Rule of thumb', code: 'good', state: 'i1:active mine:active', run: 'mine i1',
           body: `Reuse has a price. You accept definitions you did not write, and a term used against its definition misleads more than a private one. A portal would show your sensor supplier as the publisher, and people would call the wrong office.\n\nRead the definition, not only the name. If it does not fit, define your own and document why.`,
           facts: { title: 'Check before you adopt', rows: [['Definition fits', 'read the text', 'must'], ['Address resolves', 'stable, documented', 'must'], ['License stated', 'you may use it', 'must'], ['Few axioms', 'light commitment', 'better', true]] } },
       ],
@@ -184,22 +208,37 @@ WHERE {
         p1: panel(-240, -125, 'order-1', ['2 mg, due 1 March'], { w: 150 }), p2: panel(-215, 160, 'order-2', ['12 mg, due 8 March'], { w: 150 }),
         sc: edge('ac', 'c7', 'receives', { dash: true, bend: 150 }),
       },
+      around: `
+        c7: <order-14, <order-21, <order-33, <order-38, <order-52
+        pa2: <order-33, <order-52, <order-40
+        order-14: patient-9
+        order-21: patient-12
+        order-33: patient-15
+        order-38: patient-9
+        order-52: patient-20
+        patient-12: <order-40
+        order-40: cisplatin
+        ac: Ward 4, <order-61
+        order-61: ondansetron
+        patient-9: Ward 4
+        patient-20: Ward 6
+        patient-15: Ward 6`,
       steps: [
-        { title: 'A property joins two things', kind: 'Concept', add: 'ac c7 s1', code: 'bad', focus: '4-5', state: 's1:new',
+        { title: 'A property joins two things', alone: true, kind: 'Concept', add: 'ac c7 s1', code: 'bad', focus: '4-5', state: 's1:new',
           body: `Patient 7 receives vincristine. One fact, two participants. RDF properties always link exactly two things, so this fits.\n\nThen the nurse at the bedside asks: by which route, what dose, on which day? The fact now has five parts. That is an **n-ary relation**. The patient and the orders here are made up.` },
-        { title: 'Avoid: spread it over the patient', kind: 'Avoid', add: 'c9 pa pb s2 s3 s4 pr', code: 'bad', focus: '4-7', state: 's1:hot s2:hot s3:hot s4:hot pr:row0 ac:found',
+        { title: 'Avoid: spread it over the patient', alone: true, kind: 'Avoid', add: 'c9 pa pb s2 s3 s4 pr', code: 'bad', focus: '4-7', state: 's1:hot s2:hot s3:hot s4:hot pr:row0 ac:found',
           tags: [['pr', 'which drug by which route?', { dx: 10, dy: -32, tone: 'bad' }]],
           body: `Each extra detail becomes another property on the patient. With one drug it still reads well. With two, you cannot tell which drug goes into the vein and which into the spine.\n\nThe pairing was never stored, so no query can recover it. Here, a wrong guess can kill.` },
-        { title: 'Prefer: make the relation a thing', kind: 'Prefer', drop: 'c9 pa pb s1 pr', add: 'sa g1 g2 pa2 g3 p1', code: 'good', focus: '5-10', state: 'g1:new g2:new g3:new sa:found p1:row0',
+        { title: 'Prefer: make the relation a thing', alone: true, kind: 'Prefer', drop: 'c9 pa pb s1 pr', add: 'sa g1 g2 pa2 g3 p1', code: 'good', focus: '5-10', state: 'g1:new g2:new g3:new sa:found p1:row0',
           body: `Give the order its own node. Each participant hangs off it through a two-ended property.\n\nDose and date now belong to the **order**, which is where they were true. The nurse reads one node and sees drug and route together. Property graph modellers know this shape as an intermediate node.` },
-        { title: 'A second order stays separate', kind: 'Result', add: 'sb c92 pb2 h1 h2 h3 p2', code: 'good', focus: '5-10', state: 'h1:new h2:new h3:new sb:found p2:row0',
+        { title: 'A second order stays separate', alone: true, kind: 'Result', add: 'sb c92 pb2 h1 h2 h3 p2', code: 'good', focus: '5-10', state: 'h1:new h2:new h3:new sb:found p2:row0',
           body: `Add the methotrexate order and nothing gets mixed up. You can stop one, change its dose or attach a signature without touching the other.\n\nThe cost is one more hop in every query, and more nodes. That is a fair price if anyone asks about the order itself.` },
-        { title: 'Say what a complete order has', kind: 'Validate', drop: 'pb2 p1', code: 'shape', focus: '6-9', state: 'sb:found h2:hot',
+        { title: 'Say what a complete order has', alone: true, kind: 'Validate', drop: 'pb2 p1', code: 'shape', focus: '6-9', state: 'sb:found h2:hot',
           tags: [['sb', 'route missing', { dx: 10, dy: 74, tone: 'bad' }]],
           body: `Splitting a fact into parts means a part can go missing. Here a load failed halfway and \`order-2\` lost its route, much like the unlabelled solutions in the WHO alert.\n\nPin it down with a SHACL shape: exactly one drug and one route. Without that, incomplete orders look like valid ones.` },
-        { title: 'Keep a shortcut if you need it', kind: 'Trade-off', drop: 'sb p2 c92', add: 'sc', code: 'short', focus: '3', state: 'sc:new g1:hot g2:hot', run: 'ac sa c7',
-          body: `Some queries only ask who receives what, for example to find every patient on a recalled drug. Derive the direct edge from the orders with a rule and mark it as derived. Never edit it by hand.\n\nThe W3C organisation vocabulary takes the same approach: \`org:Membership\` nodes, plus a simple \`memberOf\` property.` },
-        { title: 'When to add the node', kind: 'Rule of thumb', drop: 'sc', code: 'good', state: 'sa:active ac:active c7:active pa2:active',
+        { title: 'Keep a shortcut if you need it', near: 'c7', kind: 'Trade-off', drop: 'sb p2 c92', add: 'sc', code: 'short', focus: '3', state: 'sc:new g1:hot g2:hot', run: 'ac sa c7',
+          body: `Some queries only ask who receives what, for example to find every patient on a recalled drug. In the picture, five more orders link other patients to vincristine. Derive the direct edge from the orders with a rule and mark it as derived. Never edit it by hand.\n\nThe W3C organisation vocabulary takes the same approach: \`org:Membership\` nodes, plus a simple \`memberOf\` property.` },
+        { title: 'When to add the node', alone: true, kind: 'Rule of thumb', drop: 'sc', code: 'good', state: 'sa:active ac:active c7:active pa2:active',
           body: `Name the node after a real thing: order, assignment, diagnosis, shipment. If the only name you can find is \`PatientDrugLink\`, you may not need it.\n\nFor notes about a single fact, such as its source or confidence, consider annotating the statement instead.`,
           facts: { title: 'Node or plain property?', rows: [['Three or more participants', 'drug order', 'node', true], ['Starts, ends, has an ID', 'membership', 'node'], ['Order matters', 'flight stops', 'list'], ['Two things, no details', 'ward partOf hospital', 'property']] } },
       ],
@@ -257,18 +296,29 @@ SELECT ?person WHERE {
         m2: node(-20, 130, 'stay-1', { badge: 'Admission' }), r2: node(210, 150, 'patient', { badge: 'Role' }), f1: edge('m2', 'ana', 'person'), f3: edge('m2', 'r2', 'role'),
         d1: panel(-150, -170, 'job-1', ['2021-04 to 2026-09'], { w: 145 }),
       },
+      around: `
+        acme: <job-2, <job-3, <job-4, <job-5, Ward 3, Ward 7
+        r1: <job-2, <job-3, <job-6
+        r2: <stay-2, <stay-3
+        job-2: Person 14
+        job-3: Person 22
+        job-4: Person 31, doctor
+        job-5: Person 35, porter
+        job-6: Person 40, Lake Clinic
+        stay-2: Person 14, Ward 3
+        stay-3: Person 52, Ward 7`,
       steps: [
         { title: 'Avoid: a class for every role', kind: 'Avoid', add: 'per emp cus s1 s2', code: 'bad', focus: '6-8', state: 's1:hot s2:hot emp:active cus:active',
           body: `A hospital models its people. A nurse is a kind of person. A patient is a kind of person. The sentences sound right, so both become subclasses, and someone adds that they are disjoint.\n\nThe diagram looks tidy in the review. Real people have not been loaded yet.` },
         { title: 'Sam breaks it', kind: 'Avoid', add: 'ana t1 t2 dj', code: 'bad', focus: '8,10-11', state: 't1:hot t2:hot dj:hot ana:found',
           tags: [['ana', 'both, since when?', { dy: 72, tone: 'bad' }]],
-          body: `Sam, an invented example, is a nurse at City Hospital and is then admitted there. With disjoint classes the data is now contradictory.\n\nWithout them there is still trouble. When Sam resigns you must delete a type, and the history goes with it. A type also cannot hold a start date.` },
+          body: `Sam, invented like everyone here, is a nurse at City Hospital and is then admitted there. With disjoint classes the data is now contradictory.\n\nWithout them there is still trouble. When Sam resigns you must delete a type, and the history goes with it. A type also cannot hold a start date.` },
         { title: 'The test: can it stop?', kind: 'Method', drop: 'dj', add: 'test', code: 'bad', focus: '6-7', state: 'test:row0:row1:row2 emp:out cus:out per:found',
           body: `Ask whether a thing can stop being X and still exist. Sam can stop being a nurse here. Sam cannot stop being a person.\n\nIf it can stop, X is a **role** or a **state**. If it cannot, X is a kind, and a subclass is fine.` },
         { title: 'Prefer: the role is a fact', kind: 'Prefer', drop: 'per emp cus test', add: 'm1 acme r1 e1 e2 e3 d1', move: { ana: [-230, 40] }, code: 'good', focus: '6-12', state: 'e1:new e2:new e3:new m1:found d1:row0',
           body: `Sam is a \`Person\`, always. The job is a separate node that links the person, the hospital and the role, with dates. FHIR's PractitionerRole has the same parts.\n\nIAM works the same way. You do not create a new kind of user for each permission. You **bind** a user to a role, in a scope.` },
         { title: 'Two roles, no conflict', kind: 'Result', add: 'm2 r2 f1 f3', code: 'good', focus: '7-12', state: 'f1:new f3:new m2:found ana:active',
-          body: `The hospital stay gets a node of its own. Both roles can be true together, and a third needs no change to the ontology. An access review can now ask: did this nurse open their own patient record?\n\nIn this model a role is an instance, so the list of roles is data. Someone can add one without a schema release.` },
+          body: `The hospital stay gets a node of its own. Both roles can be true together, as they are for Person 14 too, and a third needs no change to the ontology. An access review can now ask: did this nurse open their own patient record?\n\nIn this model a role is an instance, so the list of roles is data. Someone can add one without a schema release.` },
         { title: 'Ending a role keeps the past', kind: 'Result', code: 'query', focus: '5-7', state: 'm1:out r1:out acme:out e1:out e2:out e3:out d1:out m2:active f1:hot f3:hot ana:found', run: 'ana m2 r2',
           body: `Sam resigns, so the job gets an end date. Nothing is deleted. Access can be switched off, and you can still answer "who worked on this ward in March?"\n\nThe cost is that "all current nurses" is now a query with a condition on dates. Put it behind a view so that each team does not write its own.` },
         { title: 'Where else this shows up', kind: 'Rule of thumb', code: 'good', state: 'ana:active m1:active m2:active',
@@ -325,13 +375,25 @@ ex:ownedBy a owl:ObjectProperty ;
         cl: node(0, 110, 'Client'), c1: edge('cl', 'hash', 'GET /ont'), c2: edge('cl', 'slash', 'GET, then 303'),
         v1: node(-220, -60, 'ownedBy', { badge: 'deprecated' }), v2: node(50, -60, 'operatedBy'), rep: edge('v1', 'v2', 'isReplacedBy'), o1: node(-220, 120, 'Old consumer'), o2: node(50, 120, 'New consumer'), u1: edge('o1', 'v1', 'uses'), u2: edge('o2', 'v2', 'uses'), ver: panel(245, 30, 'ontology', ['version 2.1.0', 'terms: no version'], { w: 150 }),
       },
+      around: `
+        g1: <League table, <Parent letters, <School report
+        g2: <Payment run, <Budget plan, <Audit report
+        g3: <Parent app, <Help desk, <Admissions page
+        g4: <Bus planner, <Admissions page, <Catchment map
+        League table: <Press office
+        School report: <Inspection plan
+        Payment run: <Bank file, <Payroll
+        Budget plan: <Audit report
+        Bus planner: <Bus timetable
+        Inspection plan: <Audit report
+        Catchment map: <Housing portal`,
       steps: [
         { title: 'Avoid: facts inside the address', kind: 'Avoid', add: 'old g1 g2 g3 g4 a1 a2 a3 a4', code: 'bad', focus: '2', state: 'old:found',
           tags: [['old', 'office, version, file type', { dy: 78, tone: 'bad' }]],
           body: `An invented Schools Office publishes a list of schools. In RDF every thing is named by a **URI**, a web address used as an identifier. Other systems store that address.\n\nThis one contains the office, a version, a file extension and the school's name. All four can change, and each change breaks every reference.` },
-        { title: 'Then the office is merged', kind: 'Failure', code: 'bad', focus: '2,6', state: 'old:ghost a1:out a2:out a3:out a4:out g1:active g2:active g3:active g4:active',
+        { title: 'Then the office is merged', near: 'g1 g2 g3 g4', kind: 'Failure', code: 'bad', focus: '2,6', state: 'old:ghost a1:out a2:out a3:out a4:out g1:active g2:active g3:active g4:active',
           tags: [['old', 'nothing here now', { dy: 78, tone: 'bad' }]],
-          body: `The Schools Office becomes part of a new department and the data is reloaded under a new host name. Four consumers now point at nothing.\n\nThe funding rules are the serious case. A rule that matches no school may raise no error. It just stops applying, and the school is not paid.` },
+          body: `The Schools Office becomes part of a new department and the data is reloaded under a new host name. Four consumers now point at nothing, and everything fed by them is at risk too.\n\nThe funding rules are the serious case. A rule that matches no school may raise no error. It just stops applying, and the school is not paid.` },
         { title: 'Prefer: dull and permanent', kind: 'Prefer', drop: 'old', add: 'neu b1 b2 b3 b4 lab', code: 'good', focus: '3-4,10-11', state: 'b1:new b2:new b3:new b4:new neu:found lab:row0',
           body: `Use a domain set aside for identifiers, with no department in it, and a number that means nothing. Put the readable name in \`rdfs:label\`, where it can change freely.\n\nIt is the same reasoning as a surrogate key in SQL, except that this key is shared across systems and organisations.` },
         { title: 'One naming convention', kind: 'Bad and good', drop: 'neu g1 g2 g3 g4 lab', add: 'nb ng fix', code: 'good', focus: '6-9', state: 'ng:row0:row1:row2:row3:row4 fix:new',
@@ -393,6 +455,17 @@ ex:causedBy owl:inverseOf ex:causes .` },
         pr: node(-200, -40, 'morphine'), ck: node(60, -60, 'pain'), m1: edge('pr', 'ck', 'relieves'), m2: edge('ck', 'pr', 'causedBy', { dash: true, bend: 75 }), pg: node(250, 110, 'tumor-9'), m3: edge('ck', 'pg', 'causedBy'), m4: edge('pg', 'ck', 'relieves', { dash: true, bend: 75 }),
         res: node(0, -130, 'Cancer', { badge: 'class' }), r1: node(-230, 0, 'Carcinoma'), r2: node(-75, 60, 'Sarcoma'), r3: node(75, 60, 'Lymphoma'), r4: node(240, 0, 'OtherCancer'), k1: edge('r1', 'res'), k2: edge('r2', 'res'), k3: edge('r3', 'res'), k4: edge('r4', 'res'), oth: panel(230, 135, 'in OtherCancer', ['tumor-17', 'tumor-42', '312 more'], { w: 150 }),
       },
+      around: `
+        r1: <adenocarcinoma, <squamous cell, <carcinosarcoma
+        r2: <osteosarcoma, <liposarcoma, <carcinosarcoma
+        r3: <Hodgkin, <B-cell, <T-cell
+        r4: <tumor-18, <tumor-21, <tumor-23, <tumor-30, <tumor-36, <tumor-51
+        tumor-18: skin
+        tumor-30: skin
+        tumor-36: eye
+        adenocarcinoma: <tumor-9
+        osteosarcoma: <tumor-12
+        B-cell: <tumor-26`,
       steps: [
         { title: 'Avoid: a home-made "is"', kind: 'Avoid', add: 'sv vm v9 i1 i2 q', code: 'is', focus: '6-8', state: 'i1:hot i2:hot q:row0',
           tags: [['vm', 'no rule attached', { dx: 10, dy: 74, tone: 'bad' }]],
@@ -407,7 +480,7 @@ ex:causedBy owl:inverseOf ex:causes .` },
         { title: 'Avoid: a false inverse', kind: 'Avoid', drop: 'os bi or pt zero', add: 'pr ck pg m1 m2 m3 m4', code: 'inv', focus: '3', state: 'm1:hot m2:new m3:hot m4:new pr:found',
           tags: [['pr', 'morphine causes the pain?', { dx: 0, dy: 74, tone: 'bad' }]],
           body: `A drug \`relieves\` a symptom, and a symptom is \`causedBy\` a disease. The arrows run in opposite directions, so someone links them as inverses. Now the pain is caused by morphine, and the tumor relieves pain.\n\nA doctor who asks for the causes of the pain gets the painkiller in the list (P05).` },
-        { title: 'Avoid: the leftover class', kind: 'Avoid', drop: 'pr ck pg', add: 'res r1 r2 r3 r4 k1 k2 k3 k4 oth', code: 'is', state: 'r4:found oth:row0:row1:row2 k4:hot',
+        { title: 'Avoid: the leftover class', near: 'r4', kind: 'Avoid', drop: 'pr ck pg', add: 'res r1 r2 r3 r4 k1 k2 k3 k4 oth', code: 'is', state: 'r4:found oth:row0:row1:row2 k4:hot',
           body: `\`OtherCancer\` holds whatever fits nowhere else (P21). It becomes false the day you add a \`Melanoma\` class, because its members should move and nobody moves them. Counts of melanoma are then too low.\n\nType such items as plain \`Cancer\`. The most general class that is true is a correct answer.` },
         { title: 'Scan before every release', kind: 'Rule of thumb', drop: 'r4 oth', code: 'inv', state: 'res:active r1:active r2:active r3:active',
           body: `Tools can find many of these. Run a pitfall scanner and a reasoner in CI, then have a domain expert read the **inferred** facts aloud. In the NCI study it was experts who found the errors.\n\nScanners mostly judge form. It takes a person who knows medicine to say that not every such tumor hurts.`,
@@ -526,6 +599,19 @@ RETURN c.id;` },
         doc: node(-240, -90, 'Wiki diagram'), a1: node(20, -120, 'Trial import'), a2: node(20, 100, 'Lab import'), g: node(240, 0, 'Graph'), d1: edge('a1', 'g', 'Activity'), d2: edge('a2', 'g', 'Actvty'), d0: edge('doc', 'a1', 'read once'),
         git: node(-250, 0, 'Model in git'), ci: node(-70, 0, 'CI'), n1: edge('git', 'ci', 'build'), o1: node(90, -110, 'Graph type'), o2: node(90, 110, 'LLM prompt'), k1: edge('ci', 'o1', 'generate'), k2: edge('ci', 'o2', 'generate'), k3: edge('o1', 'g', 'enforce'),
       },
+      around: `
+        sre: <Diastolic BP, <Mean BP
+        plat: <Heart rate, <Body temperature, <Breathing rate, <Oxygen saturation
+        ana: <Visit 1, <Visit 2, mmHg
+        Diastolic BP: <Visit 1, <Visit 2, mmHg
+        Mean BP: mmHg
+        Heart rate: <Visit 1, <Visit 2
+        Body temperature: <Visit 1, Celsius
+        Oxygen saturation: <Visit 3
+        Visit 1: Trial 7
+        Visit 2: Trial 7
+        Visit 3: Trial 12
+        inv: Trial 7, Trial 12, Country 4`,
       steps: [
         { title: 'You have a graph, not a reasoner', kind: 'Problem', add: 'top bot cE cP sub map', code: 'ont', focus: '5-7', state: 'map:hot cP:active cE:active',
           body: `Your trial team runs a property graph and wants "systolic blood pressure" to mean one thing at every site. Property graphs have no standard ontology language, and databases such as Neo4j do not run OWL reasoning.\n\nThe modelling work still applies. Write the ontology down, then decide how each part reaches the graph. The model here is simplified, not StudyBuilder's own.` },
@@ -534,9 +620,9 @@ RETURN c.id;` },
         { title: 'Enforce the shape on write', kind: 'Prefer', drop: 'top bot cE cP lE lP', add: 'ana sre plat inv e1 e2 bad', code: 'type', focus: '2,6-7', state: 'inv:out bad:out ana:active sre:active',
           tags: [['inv', 'write rejected', { dy: 72, tone: 'good' }]],
           body: `A **graph type** is a schema for a property graph, an idea from the GQL standard. In Neo4j Enterprise Edition it became generally available in release 2026.06.\n\nLine 2 rejects an activity without the \`Concept\` label. Lines 6 and 7 stop a trial site from joining a group of measurements. An RDFS domain would have made it a concept.` },
-        { title: 'What you lose', kind: 'Trade-off', drop: 'inv', add: 'inf', code: 'ont', focus: '6-7', state: 'inf:out plat:out e1:hot e2:hot',
+        { title: 'What you lose', near: 'plat', kind: 'Trade-off', drop: 'inv', add: 'inf', code: 'ont', focus: '6-7', state: 'inf:out plat:out e1:hot e2:hot',
           tags: [['plat', 'systolic is in here too', { dx: 30, dy: 76, tone: 'bad' }]],
-          body: `Nothing derives new facts. Ask for all vital signs and systolic pressure is missing, because nobody stored that link. No transitive edge, no inverse, no automatic classification, no contradiction found by logic.\n\nYou also lose global identifiers. A label called \`Activity\` in two databases is the same word, with nothing to say it is the same concept.` },
+          body: `Nothing derives new facts. Ask for all vital signs and you get the direct members, such as heart rate. Systolic pressure is missing, because nobody stored that link. No transitive edge, no inverse, no automatic classification, no contradiction found by logic.\n\nYou also lose global identifiers. A label called \`Activity\` in two databases is the same word, with nothing to say it is the same concept.` },
         { title: 'Put the rules in queries', kind: 'Prefer', drop: 'inf', code: 'query', focus: '2-5', state: 'ana:found e1:hot e2:hot plat:found sre:active', run: 'ana sre plat',
           body: `Most useful inference has a query form. Transitive becomes a variable-length path, so systolic pressure is found under vital signs. An inverse is the same edge read backwards.\n\nThe risk is that each team writes its own version. Keep these as shared, tested queries, or run a job that writes the derived edges and marks them.` },
         { title: 'Avoid: the ontology on a wiki', kind: 'Avoid', drop: 'ana sre plat', add: 'doc a1 a2 g d0 d1 d2', code: 'type', state: 'doc:out d0:out d2:hot d1:hot g:found',
