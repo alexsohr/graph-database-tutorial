@@ -4,9 +4,11 @@
 
 It is written for software engineers, cloud architects and GenAI engineers who need to choose, model, query and run a graph in production.
 
+**[Open the course](https://alexsohr.github.io/graph-database-tutorial/)**. Nothing to install.
+
 ![A lesson on fraud rings, with an animated graph diagram, step explanation and query](docs/images/fraud-rings-lesson.jpg)
 
-## Quick start
+## Run it locally
 
 You need Node.js 20.19 or later in the 20 line, or 22.12 and up.
 
@@ -87,7 +89,7 @@ src/
 scripts/check.mjs content validator
 ```
 
-To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`.
+To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Every push to `main` checks, builds and publishes the site.
 
 ## Credits
 
