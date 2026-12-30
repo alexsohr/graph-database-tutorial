@@ -2,11 +2,13 @@
 
 **Graph Lab** is a free, interactive course on graph databases. It covers property graphs, ontologies, query languages and GraphRAG in 78 short lessons, with 3D diagrams that move as you step through.
 
+Every lesson starts from a real case with a link to its source: how reporters traced the Panama Papers, why Equifax could not find its vulnerable software, how one missed server cost Knight Capital over $460 million.
+
 It is written for software engineers, cloud architects and GenAI engineers who need to choose, model, query and run a graph in production.
 
 **[Open the course](https://alexsohr.github.io/graph-database-tutorial/)**. Nothing to install.
 
-![A lesson on fraud rings, with an animated graph diagram, step explanation and query](docs/images/fraud-rings-lesson.jpg)
+![A lesson on the Knight Capital loss, with an animated graph diagram, step explanation and query](docs/images/knight-capital-lesson.jpg)
 
 ## Run it locally
 
@@ -60,7 +62,7 @@ Search with `Ctrl K` and move between steps with the arrow keys. Light and dark 
 
 | Dark theme | Cheatsheets | Challenges |
 |---|---|---|
-| ![The capstone lesson in the dark theme](docs/images/capstone-lesson-dark.jpg) | ![The anti-patterns cheatsheet](docs/images/anti-patterns-cheatsheet.jpg) | ![The policy GraphRAG challenge](docs/images/policy-graphrag-challenge.jpg) |
+| ![The capstone lesson in the dark theme](docs/images/incident-copilot-dark.jpg) | ![The anti-patterns cheatsheet](docs/images/anti-patterns-cheatsheet.jpg) | ![The policy GraphRAG challenge](docs/images/policy-graphrag-challenge.jpg) |
 
 ## Accuracy
 
@@ -92,7 +94,7 @@ scripts/
   prerender.mjs   writes the page for each address
 ```
 
-To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Each page needs a search title and description in `src/course/seo.js`, which also holds the site address: change `SITE` there to host the course somewhere else. Every push to `main` checks, builds and publishes the site.
+To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Each lesson needs a `real` field: a documented case and its source. The data in the diagrams is illustrative. Each page needs a search title and description in `src/course/seo.js`, which also holds the site address: change `SITE` there to host the course somewhere else. Every push to `main` checks, builds and publishes the site.
 
 ## Credits
 

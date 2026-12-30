@@ -24,7 +24,7 @@ function data(path, m, lesson) {
 function head(path, m, lesson, index) {
   const tags = [`<title>${esc(m.title)}</title>`, `<meta name="description" content="${esc(m.description)}" />`];
   if (!index) return [...tags, '<meta name="robots" content="noindex" />', `<link rel="canonical" href="${m.canonical}" />`].join('\n    ');
-  const og = { type: path ? 'article' : 'website', site_name: 'Graph Lab', url: m.canonical, title: m.title, description: m.description, image: `${SITE}preview.jpg` };
+  const og = { type: path ? 'article' : 'website', site_name: 'Graph Lab', url: m.canonical, title: m.title, description: m.description, image: `${SITE}social-preview.jpg` };
   return [...tags, `<link rel="canonical" href="${m.canonical}" />`,
     ...Object.entries(og).map(([k, v]) => `<meta property="og:${k}" content="${esc(v)}" />`), '<meta name="twitter:card" content="summary_large_image" />',
     `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': data(path, m, lesson) }).replace(/</g, '\\u003c')}</script>`].join('\n    ');

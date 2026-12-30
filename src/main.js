@@ -57,6 +57,7 @@ function showStep(dir) {
   const [back, next] = $$('[data-go]'); back.disabled = n === 0 && idx === 0;
   const nl = lessons[idx + 1]; next.disabled = last && !nl; $('span', next).textContent = last ? (nl ? `Next lesson: ${nl.title}` : 'Course complete') : `Next: ${l.steps[n + 1].title}`;
   drawCode(s.code || Object.keys(l.code || {})[0], s.focus); drawFacts(s.facts, n);
+  $('.real-card').hidden = n > 0 || !l.real;
   const q = $('.quiz-card'); q.hidden = !last || !l.quiz; if (!q.hidden) drawQuiz(q, l);
   const src = $('.source-card'); src.hidden = !last || !l.sources?.length;
   if (!src.hidden) src.innerHTML = sourcesHTML(l);

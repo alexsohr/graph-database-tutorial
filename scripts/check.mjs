@@ -7,7 +7,7 @@ import { lineSet } from '../src/text.js';
 const { dims, outline, anchor, textW, overhang } = geometry;
 const only = process.argv.slice(2);
 const files = only.length ? only : readdirSync('src/course').filter((f) => /^\d\d-/.test(f)).map((f) => `src/course/${f}`);
-let errors = 0, lessons = 0, steps = 0; const slugs = new Set();
+let errors = 0, lessons = 0, steps = 0; const slugs = new Set(), reals = new Set();
 const words = (s) => s.split(/\s+/).filter(Boolean).length;
 const box = (pts, x, y) => ({ x0: x + Math.min(...pts.map((p) => p[0])), x1: x + Math.max(...pts.map((p) => p[0])), y0: y + Math.min(...pts.map((p) => p[1])), y1: y + Math.max(...pts.map((p) => p[1])) });
 const over = (a, b, tol) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > tol;
@@ -29,6 +29,8 @@ for (const file of files) {
     for (const [k, c] of Object.entries(l.code || {})) for (const ln of c.src.split('\n')) if (ln.length > 62) bad(`code.${k} line over 62 chars: ${ln.trim().slice(0, 40)}…`);
     const q = l.quiz; if (!q || q.options.length < 3 || q.options.length > 4 || !(q.answer >= 0 && q.answer < q.options.length) || !q.why) bad('quiz needs 3-4 options, a valid answer index and why');
     if (!l.sources?.length || l.sources.some((s) => !/^https:/.test(s[1]))) bad('needs sources as [label, https url]');
+    const r = l.real; if (!r?.name || !r.text || !/^https:/.test(r.source?.[1] || '')) bad('needs real: { name, text, source: [label, https url] }, a documented case');
+    else { if (words(r.text) > 60) bad(`real.text is ${words(r.text)} words, max 60`); if (r.name.length > 40) bad(`real.name too long (${r.name.length} > 40)`); if (/—/.test(r.text)) bad('real.text contains an em dash'); if (reals.has(r.text)) bad('real.text repeats another lesson'); reals.add(r.text); }
     l.steps.forEach((s, n) => {
       steps++; const at = `step ${n + 1}: `, sbad = (m) => bad(at + m);
       for (const k of ['title', 'kind', 'body']) if (!s[k]) sbad(`missing ${k}`);
