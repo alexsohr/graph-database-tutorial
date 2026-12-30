@@ -100,3 +100,9 @@ To change a lesson, edit its chapter file in `src/course/`, then run `npm run ch
 ## Credits
 
 The layout and step-by-step lesson format are inspired by [Algo Lab](https://byte-sized-algorithms.vercel.app/) by Dilum Sanjaya. Fonts are Inter and JetBrains Mono.
+
+## License
+
+Released under the [MIT License](LICENSE): use, change and share it, and keep the copyright notice.
+
+© 2026 [Alex Sohrabkhani](https://www.linkedin.com/in/sohrabkhani/)

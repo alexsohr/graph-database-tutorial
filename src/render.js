@@ -13,6 +13,7 @@ const NAV_PATH = { learn: lessons[0].slug, cheatsheets: `cheatsheets/${sheets[0]
 export const metaFor = (path) => { const [title, description] = seo[path] || ['Page not found · Graph Lab', 'This page does not exist.']; return { title, description, canonical: SITE + (path ? `${path}/` : '') }; };
 
 export const NAV = [['learn', 'Learn', 'book'], ['practice', 'Practice', 'code'], ['cheatsheets', 'Cheatsheets', 'sheet'], ['challenges', 'Challenges', 'cup'], ['progress', 'Progress', 'bars']];
+const REPO = 'https://github.com/alexsohr/graph-database-tutorial';
 const pad = (n) => String(n).padStart(2, '0');
 
 export const shell = (tree = '', main = '') => `
@@ -33,6 +34,7 @@ export const shell = (tree = '', main = '') => `
   </aside>
   ${main || '<main class="view"></main>'}
 </div>
+<footer class="foot"><p>© 2026 <a class="foot__name" href="https://www.linkedin.com/in/sohrabkhani/" target="_blank" rel="author noreferrer">Alex Sohrabkhani</a></p><p><a href="${REPO}/blob/main/LICENSE" target="_blank" rel="license noreferrer">MIT License</a><a href="${REPO}" target="_blank" rel="noreferrer">Source on GitHub</a></p></footer>
 <div class="scrim"></div><div class="finder" hidden></div>`;
 
 export const treeHTML = (done, open, at) => chapters.map((c, i) => `<div class="tree__chapter ${open.has(c.id) ? 'is-open' : ''} ${at?.chapter === c ? 'is-current' : ''}">
