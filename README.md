@@ -4,7 +4,7 @@
 
 It is written for software engineers, cloud architects and GenAI engineers who need to choose, model, query and run a graph in production.
 
-![A lesson on fraud rings, with an animated graph diagram, step explanation and query](docs/images/lesson-light.jpg)
+![A lesson on fraud rings, with an animated graph diagram, step explanation and query](docs/images/fraud-rings-lesson.jpg)
 
 ## Quick start
 
@@ -58,7 +58,7 @@ Search with `Ctrl K` and move between steps with the arrow keys. Light and dark 
 
 | Dark theme | Cheatsheets | Challenges |
 |---|---|---|
-| ![The capstone lesson in the dark theme](docs/images/lesson-dark.jpg) | ![The anti-patterns cheatsheet](docs/images/cheatsheet.jpg) | ![The policy GraphRAG challenge](docs/images/challenge.jpg) |
+| ![The capstone lesson in the dark theme](docs/images/capstone-lesson-dark.jpg) | ![The anti-patterns cheatsheet](docs/images/anti-patterns-cheatsheet.jpg) | ![The policy GraphRAG challenge](docs/images/policy-graphrag-challenge.jpg) |
 
 ## Accuracy
 
