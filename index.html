@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f4ee" />
+    <meta name="description" content="Graph databases, property graphs, ontologies and GraphRAG in short step-by-step lessons with isometric diagrams that move as you go." />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <title>Graph Lab · Graph databases and ontologies, step by step</title>
+    <script>
+      (function () {
+        var t = null;
+        try { t = localStorage.getItem('graphlab:theme'); } catch (e) {}
+        if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
