@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Open the address that Vite prints, usually `http://localhost:5173`. No account, database or API key is needed.
+Open the address that Vite prints, usually `http://localhost:5173/graph-database-tutorial/`. No account, database or API key is needed.
 
 ## What you will learn
 
@@ -73,8 +73,8 @@ The query examples have not been run against live databases. Test them on your o
 | Command | What it does |
 |---|---|
 | `npm run dev` | Starts the local server |
-| `npm run check` | Validates lesson content and diagram layout |
-| `npm run build` | Builds a static site in `dist/` that any web host can serve |
+| `npm run check` | Validates lesson content, diagram layout and search titles |
+| `npm run build` | Builds a static site in `dist/`, with one HTML page per lesson and a sitemap |
 | `npm run preview` | Serves the built site locally |
 
 The app is plain JavaScript, SVG and CSS, built with Vite.
@@ -83,13 +83,16 @@ The app is plain JavaScript, SVG and CSS, built with Vite.
 src/
   course/         one file per chapter, plus cheatsheets and challenges
   scene.js        diagram engine
-  main.js         app shell, routing, search and quizzes
-  pages.js        practice, cheatsheet, challenge and progress pages
+  main.js         routing, search and events
+  render.js       HTML shared by the app and the built pages
+  pages.js        home, practice, cheatsheet, challenge and progress pages
   style.css       design tokens and layout
-scripts/check.mjs content validator
+scripts/
+  check.mjs       content validator
+  prerender.mjs   writes the page for each address
 ```
 
-To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Every push to `main` checks, builds and publishes the site.
+To change a lesson, edit its chapter file in `src/course/`, then run `npm run check`. Chapter order is set in `src/course/index.js`. Each page needs a search title and description in `src/course/seo.js`, which also holds the site address: change `SITE` there to host the course somewhere else. Every push to `main` checks, builds and publishes the site.
 
 ## Credits
 

@@ -61,5 +61,15 @@ for (const file of files) {
     });
   }
 }
+if (!only.length) { // every page needs its own search title and description
+  const { seo } = await import('../src/course/seo.js'), { allPaths } = await import('../src/pages.js'), seen = new Set();
+  const bad = (m) => { errors++; console.log(`src/course/seo.js › ${m}`); };
+  for (const p of allPaths) {
+    const [t, d] = seo[p] || []; if (!t || !d) { bad(`"${p}" has no title or description`); continue; }
+    if (t.length > 60) bad(`"${p}" title is ${t.length} characters, max 60`); if (d.length < 100 || d.length > 160) bad(`"${p}" description is ${d.length} characters, want 100 to 160`);
+    if (seen.has(t)) bad(`"${p}" repeats the title "${t}"`); seen.add(t);
+  }
+  for (const p of Object.keys(seo)) if (!allPaths.includes(p)) bad(`"${p}" is not a page`);
+}
 console.log(errors ? `\n${errors} problem(s) in ${lessons} lessons` : `OK: ${files.length} chapters, ${lessons} lessons, ${steps} steps`);
 process.exit(errors ? 1 : 0);

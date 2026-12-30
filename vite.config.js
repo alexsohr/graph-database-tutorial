@@ -1,2 +1,4 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: './', build: { chunkSizeWarningLimit: 1500 } });
+import { SITE } from './src/course/seo.js';
+// absolute, because lessons live one folder below the home page
+export default defineConfig({ base: new URL(SITE).pathname, build: { chunkSizeWarningLimit: 1500 } });
